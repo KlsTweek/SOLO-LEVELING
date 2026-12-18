@@ -801,10 +801,6 @@ function switchTab(tab, idx, force = false) {
         _restartClassAnim(activeTab, 'sl-tab-enter', 200);
     }
 
-    if (!force && typeof playSystemSound === 'function') {
-        playSystemSound('tab');
-    }
-    
     let navItems = document.querySelectorAll('.nav-item'); 
     if (navItems[idx]) navItems[idx].classList.add('active');
 
@@ -813,10 +809,8 @@ function switchTab(tab, idx, force = false) {
         _evalArcTabHook(tab, idx);
     }
 
-    if (typeof triggerAiMonarchComment === 'function' && (nowMs - _lastTabAiAt >= AI_COOLDOWN_MS)) {
-        _lastTabAiAt = nowMs;
-        triggerAiMonarchComment('tab_' + tab);
-        if (typeof scheduleAiRotation === 'function') scheduleAiRotation(AI_ROTATION_TAB_MS);
+    if (tab === 'gacha' && typeof triggerAiMonarchComment === 'function') {
+        triggerAiMonarchComment('tab_gacha', { event: 'sanctuary_enter', tone: 'shadow' });
     }
 
     if (tab === 'routine') {
@@ -1373,13 +1367,174 @@ function animateSPChange(deltaAmount, onComplete) {
 }
 
 /* ==========================================================================
-   3. MOTOR DE VOZ IA TIPO CHATGPT EN LA BARRA SUPERIOR (COOLDOWN 5 SEGUNDOS)
+   3. HYPERUPDATESYSLOG (SYSTEM IA 2.0): BARAJA SIN REPETICIÓN + CONSOLA LOCAL
    ========================================================================== */
 let aiTypewriterTimer = null;
+let arcTxHideTimer = null;
+let arcGlitchRestoreTimer = null;
 let lastAiCommentTime = 0;
-const AI_COOLDOWN_MS = 5000;
+let _lastArcTransmissionText = "SISTEMA DEL MONARCA ACTIVO. Núcleo en espera de eventos.";
+let _lastArcTransmissionTag = "[ NÚCLEO DEL ARQUITECTO // EN LÍNEA ]";
+let _lastArcTransmissionTone = "normal";
+let _arcHasUnread = false;
 
-function typeWriterMessage(text, elementId = 'sys-message', speed = 20) {
+const AI_COOLDOWN_MS = 25000;       // Enfriamiento mínimo de 25 s para no saturar
+const AI_STRIP_DURATION_MS = 6500;  // Franja holográfica visible 6.5 s
+const AI_EVENT_LABELS = {
+    boot: '[ TRANSMISIÓN INICIAL ]',
+    mission_seal: '[ REACCIÓN // MISIÓN SELLADA ]',
+    mission_fail: '[ REACCIÓN // FALLO REGISTRADO ]',
+    shop_buy: '[ REACCIÓN // MERCADO ]',
+    level_up: '[ REACCIÓN // ASCENSIÓN ]',
+    sanctuary_enter: '[ REACCIÓN // SANTUARIO ]'
+};
+
+function _escapeArcHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function _syncArcCoreUnreadUI() {
+    const btn = document.getElementById('btn-arc-core');
+    if (btn) btn.classList.toggle('has-unread', !!_arcHasUnread);
+}
+
+function _ensureAiSeenBag() {
+    if (!p) return {};
+    if (!p._aiSeenBag || typeof p._aiSeenBag !== 'object' || Array.isArray(p._aiSeenBag)) {
+        p._aiSeenBag = {};
+    }
+    return p._aiSeenBag;
+}
+
+function _drawFromPersistentBag(bagKey, pool) {
+    if (!Array.isArray(pool) || pool.length === 0) return null;
+    const bag = _ensureAiSeenBag();
+    let seen = Array.isArray(bag[bagKey])
+        ? bag[bagKey].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < pool.length)
+        : [];
+    seen = [...new Set(seen)];
+
+    let unseen = [];
+    for (let i = 0; i < pool.length; i++) {
+        if (!seen.includes(i)) unseen.push(i);
+    }
+
+    if (unseen.length === 0) {
+        seen = [];
+        for (let i = 0; i < pool.length; i++) unseen.push(i);
+    }
+
+    const chosenIdx = unseen[Math.floor(Math.random() * unseen.length)];
+    seen.push(chosenIdx);
+    bag[bagKey] = seen;
+    if (typeof saveData === 'function') saveData();
+    return pool[chosenIdx];
+}
+
+// Baraja sin repetición persistida por categoría en p._aiSeenBag (localStorage)
+function pickUnseenAiLine(category) {
+    if (typeof SYSTEM_AI_LINES === 'undefined') return "SISTEMA DEL MONARCA EN LÍNEA.";
+    const catKey = (category && Array.isArray(SYSTEM_AI_LINES[category]) && SYSTEM_AI_LINES[category].length > 0)
+        ? category
+        : 'ai_thoughts';
+    const pool = SYSTEM_AI_LINES[catKey];
+    return _drawFromPersistentBag(catKey, pool) || "SISTEMA DEL MONARCA EN LÍNEA.";
+}
+window.pickUnseenAiLine = pickUnseenAiLine;
+
+function _buildShadowReportPools() {
+    const shadowRx = /igris|tank|iron|tusk|beru|sombra|oso|hormiga|orco|kargalgan|jeju/i;
+    const funnyRaw = (typeof AI_FUNNY_JOKES_V5 !== 'undefined')
+        ? [
+            ...(Array.isArray(AI_FUNNY_JOKES_V5.tab_gacha) ? AI_FUNNY_JOKES_V5.tab_gacha : []),
+            ...(Array.isArray(AI_FUNNY_JOKES_V5.ai_thoughts) ? AI_FUNNY_JOKES_V5.ai_thoughts : [])
+        ]
+        : [];
+    const funnyShadow = [...new Set(funnyRaw.filter(s => typeof s === 'string' && shadowRx.test(s)))];
+    const funnySet = new Set(funnyShadow);
+
+    const bankRaw = (typeof SYSTEM_AI_LINES !== 'undefined')
+        ? [
+            ...(Array.isArray(SYSTEM_AI_LINES.tab_gacha) ? SYSTEM_AI_LINES.tab_gacha : []),
+            ...(Array.isArray(SYSTEM_AI_LINES.ai_thoughts) ? SYSTEM_AI_LINES.ai_thoughts : [])
+        ]
+        : [];
+    const extraShadow = [...new Set(bankRaw.filter(s => typeof s === 'string' && shadowRx.test(s) && !funnySet.has(s)))];
+    return { funnyShadow, extraShadow };
+}
+
+function pickUnseenShadowReportLine() {
+    const { funnyShadow, extraShadow } = _buildShadowReportPools();
+    if (funnyShadow.length === 0 && extraShadow.length === 0) {
+        return pickUnseenAiLine('tab_gacha');
+    }
+
+    const bag = _ensureAiSeenBag();
+    const seenFunny = [...new Set((Array.isArray(bag._shadow_funny) ? bag._shadow_funny : []).filter(i => Number.isInteger(i) && i >= 0 && i < funnyShadow.length))];
+    const seenExtra = [...new Set((Array.isArray(bag._shadow_extra) ? bag._shadow_extra : []).filter(i => Number.isInteger(i) && i >= 0 && i < extraShadow.length))];
+
+    if (seenFunny.length < funnyShadow.length) {
+        return _drawFromPersistentBag('_shadow_funny', funnyShadow);
+    }
+    if (seenExtra.length < extraShadow.length) {
+        return _drawFromPersistentBag('_shadow_extra', extraShadow);
+    }
+    // Solo cuando salieron TODOS los chistes y reportes de sombras se reinician ambas barajas
+    bag._shadow_funny = [];
+    bag._shadow_extra = [];
+    if (funnyShadow.length > 0) return _drawFromPersistentBag('_shadow_funny', funnyShadow);
+    return _drawFromPersistentBag('_shadow_extra', extraShadow);
+}
+window.pickUnseenShadowReportLine = pickUnseenShadowReportLine;
+
+function _applySilentCensorEffect(el, fullText, chance = 0.24) {
+    if (!el || !fullText) return;
+    if (arcGlitchRestoreTimer) {
+        clearTimeout(arcGlitchRestoreTimer);
+        arcGlitchRestoreTimer = null;
+    }
+
+    let triggered = (Math.random() < chance && fullText.length > 26);
+    if (!triggered) {
+        el.textContent = fullText;
+        return;
+    }
+
+    const words = fullText.split(/\s+/).filter(w => w.length >= 6 && /^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$/.test(w));
+    if (words.length === 0) {
+        el.textContent = fullText;
+        return;
+    }
+
+    const targetWord = words[Math.floor(Math.random() * words.length)];
+    const parts = fullText.split(targetWord);
+    if (parts.length < 2) {
+        el.textContent = fullText;
+        return;
+    }
+
+    const prefix = _escapeArcHtml(parts[0]);
+    const suffix = _escapeArcHtml(parts.slice(1).join(targetWord));
+    el.innerHTML = `${prefix}<span class="sl-censored-glitch">[ █████ ]</span>${suffix}`;
+
+    arcGlitchRestoreTimer = setTimeout(() => {
+        arcGlitchRestoreTimer = null;
+        if (!el || !el.isConnected) return;
+        el.classList.add('sl-km-anomaly-pulse');
+        el.textContent = fullText;
+        setTimeout(() => {
+            if (el) el.classList.remove('sl-km-anomaly-pulse');
+        }, 620);
+    }, 560);
+}
+
+// 100% silencioso: PROHIBIDO reproducir sonidos en typewriter o glitch
+function typeWriterMessage(text, elementId = 'sys-message', speed = 16) {
     const el = document.getElementById(elementId);
     if (!el) return;
     if (aiTypewriterTimer) {
@@ -1387,56 +1542,83 @@ function typeWriterMessage(text, elementId = 'sys-message', speed = 20) {
         aiTypewriterTimer = null;
     }
 
-    const sysBar = el.closest('.sys-log');
-    if (document.hidden || (sysBar && sysBar.classList.contains('sys-log-collapsed'))) {
-        el.textContent = text;
+    const safeText = String(text || '');
+    if (document.hidden) {
+        el.textContent = safeText;
         return;
     }
 
-    let censorTriggered = (Math.random() < 0.24 && text.length > 28);
-    let censorWord = "";
-    let censoredText = text;
-    if (censorTriggered) {
-        let words = text.split(' ').filter(w => w.length >= 6 && /^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$/.test(w));
-        if (words.length > 0) {
-            censorWord = words[Math.floor(Math.random() * words.length)];
-            censoredText = text.replace(censorWord, '[ █████ ]');
-        } else {
-            censorTriggered = false;
-        }
-    }
-
-    let activeStream = censorTriggered ? censoredText : text;
     el.style.opacity = 1;
-    el.style.whiteSpace = "normal";
-    el.style.wordBreak = "break-word";
     el.textContent = "";
     let i = 0;
 
     aiTypewriterTimer = setInterval(() => {
-        if (document.hidden || (sysBar && sysBar.classList.contains('sys-log-collapsed'))) {
+        if (document.hidden || !el.isConnected) {
             clearInterval(aiTypewriterTimer);
             aiTypewriterTimer = null;
-            el.textContent = text;
+            if (el) el.textContent = safeText;
             return;
         }
-        i += 2;
-        el.textContent = activeStream.slice(0, i);
-        if (i >= activeStream.length) {
+        i += 3;
+        el.textContent = safeText.slice(0, i);
+        if (i >= safeText.length) {
             clearInterval(aiTypewriterTimer);
             aiTypewriterTimer = null;
-            if (censorTriggered) {
-                setTimeout(() => {
-                    if (el && el.textContent.includes('[ █████ ]')) {
-                        el.classList.add('sl-km-anomaly-pulse');
-                        el.textContent = text;
-                        setTimeout(() => el.classList.remove('sl-km-anomaly-pulse'), 650);
-                    }
-                }, 520);
-            }
+            _applySilentCensorEffect(el, safeText, 0.22);
         }
     }, speed);
 }
+
+function dismissArcTransmission() {
+    if (arcTxHideTimer) {
+        clearTimeout(arcTxHideTimer);
+        arcTxHideTimer = null;
+    }
+    if (aiTypewriterTimer) {
+        clearInterval(aiTypewriterTimer);
+        aiTypewriterTimer = null;
+    }
+    const strip = document.getElementById('arc-tx-strip');
+    if (strip) strip.classList.remove('is-open');
+}
+window.dismissArcTransmission = dismissArcTransmission;
+
+function showArcTransmission(cleanText, options = {}) {
+    const text = stripAllSystemEmojis(String(cleanText || 'SISTEMA DEL MONARCA EN LÍNEA.')).trim();
+    const tone = options.tone || 'normal';
+    const tag = options.tag || '[ TRANSMISIÓN DEL SISTEMA ]';
+
+    _lastArcTransmissionText = text;
+    _lastArcTransmissionTag = tag;
+    _lastArcTransmissionTone = tone;
+
+    const consoleModal = document.getElementById('architect-console-modal');
+    const consoleIsOpen = !!(consoleModal && consoleModal.style.display === 'flex');
+    if (!consoleIsOpen) {
+        _arcHasUnread = true;
+        _syncArcCoreUnreadUI();
+    }
+
+    const strip = document.getElementById('arc-tx-strip');
+    if (!strip) {
+        const elFallback = document.getElementById('sys-message');
+        if (elFallback) elFallback.textContent = text;
+        return;
+    }
+
+    strip.classList.remove('tx-shadow', 'tx-alert');
+    if (tone === 'shadow') strip.classList.add('tx-shadow');
+    else if (tone === 'alert') strip.classList.add('tx-alert');
+
+    strip.classList.add('is-open');
+    typeWriterMessage(text, 'sys-message', 16);
+
+    if (arcTxHideTimer) clearTimeout(arcTxHideTimer);
+    arcTxHideTimer = setTimeout(() => {
+        dismissArcTransmission();
+    }, AI_STRIP_DURATION_MS);
+}
+window.showArcTransmission = showArcTransmission;
 
 function formatAiTemplate(rawStr) {
     if (!p || !rawStr) return rawStr || "";
@@ -1458,13 +1640,16 @@ function formatAiTemplate(rawStr) {
         .replace(/\{agi\}/g, p.stats ? p.stats.agi.toFixed(2) : '1.00');
 }
 
-function triggerAiMonarchComment(forcedCategory = null) {
+function triggerAiMonarchComment(forcedCategory = null, options = {}) {
     if (!p || typeof SYSTEM_AI_LINES === 'undefined') return;
-    let nowMs = Date.now();
-    if (!forcedCategory && (nowMs - lastAiCommentTime < AI_COOLDOWN_MS)) return;
+    if (document.hidden && !(options && options.allowHidden)) return;
+
+    const nowMs = Date.now();
+    const ignoreCooldown = !!(options && options.ignoreCooldown);
+    if (!ignoreCooldown && (nowMs - lastAiCommentTime < AI_COOLDOWN_MS)) return;
     lastAiCommentTime = nowMs;
 
-    let maxH = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
+    const maxH = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
     let cat = forcedCategory;
     if (!cat) {
         if (p.penaltyActive) cat = 'penalty';
@@ -1478,26 +1663,16 @@ function triggerAiMonarchComment(forcedCategory = null) {
         }
     }
 
-    let pool = SYSTEM_AI_LINES[cat] || SYSTEM_AI_LINES.ai_thoughts || ["SISTEMA DEL MONARCA EN LÍNEA."];
-    let rawLine = pool[Math.floor(Math.random() * pool.length)];
-    let cleanMsg = stripAllSystemEmojis(formatAiTemplate(rawLine));
-    typeWriterMessage(cleanMsg, 'sys-message', 18);
-}
+    const rawLine = pickUnseenAiLine(cat);
+    const cleanMsg = stripAllSystemEmojis(formatAiTemplate(rawLine));
+    const eventKey = options && options.event ? options.event : '';
+    const tone = (options && options.tone)
+        ? options.tone
+        : ((cat === 'penalty' || cat === 'critical_hp' || eventKey === 'mission_fail') ? 'alert'
+            : (cat === 'tab_gacha' || eventKey === 'sanctuary_enter' ? 'shadow' : 'normal'));
+    const tag = AI_EVENT_LABELS[eventKey] || '[ TRANSMISIÓN DEL ARQUITECTO ]';
 
-const AI_ROTATION_NORMAL_MS = 15000; // Ritmo normal
-const AI_ROTATION_TAB_MS = 12000;    // Primer comentario tras cambiar de pestaña
-let aiRotationTimer = null;
-
-// Cada cambio de pestaña reprograma el siguiente comentario en 12 s; después vuelve al ritmo de 15 s.
-function scheduleAiRotation(delayMs) {
-    clearTimeout(aiRotationTimer);
-    aiRotationTimer = setTimeout(() => {
-        const sb = document.querySelector('.sys-log');
-        if (!document.hidden && p && !p.penaltyActive && (!sb || !sb.classList.contains('sys-log-collapsed'))) {
-            triggerAiMonarchComment();
-        }
-        scheduleAiRotation(AI_ROTATION_NORMAL_MS);
-    }, delayMs);
+    showArcTransmission(cleanMsg, { tone, tag });
 }
 
 function initAiBootScreen() {
@@ -1505,8 +1680,288 @@ function initAiBootScreen() {
     let bioDay = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
     if (localStorage.getItem('SL_BootShownDay') === bioDay) return;
     localStorage.setItem('SL_BootShownDay', bioDay);
-    triggerAiMonarchComment();
+    triggerAiMonarchComment(null, { event: 'boot' });
 }
+
+function _formatClockFromContinuousMins(totalMins) {
+    const mod = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+    const h24 = Math.floor(mod / 60);
+    const mm = mod % 60;
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 === 0 ? 12 : (h24 % 12);
+    return `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
+}
+
+function _getCurfewSnapshot(now = new Date()) {
+    const bioDay = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr(now) : now.toDateString();
+    const curfewMins = (typeof getEffectiveCurfewMins === 'function') ? getEffectiveCurfewMins(bioDay) : (22 * 60);
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const contMins = (h < 4 || (h === 4 && m < 30) ? h + 24 : h) * 60 + m;
+    const minsLeft = curfewMins - contMins;
+    const absM = Math.abs(minsLeft);
+    const spanTxt = absM >= 60 ? `${Math.floor(absM / 60)}h ${absM % 60}m` : `${absM}m`;
+    return {
+        bioDay,
+        curfewMins,
+        curfewLabel: _formatClockFromContinuousMins(curfewMins),
+        minsLeft,
+        timeLeftLabel: minsLeft > 0 ? `en ${spanTxt}` : `VENCIDO (+${spanTxt})`
+    };
+}
+
+function _setConsoleActiveBtn(activeId) {
+    document.querySelectorAll('#architect-console-modal .arc-console-btn').forEach(b => {
+        b.classList.toggle('is-active', b.id === activeId);
+    });
+}
+
+function _renderConsoleScreen(tag, bodyText, mode = 'normal', useGlitch = false) {
+    const screen = document.getElementById('arc-console-screen');
+    const tagEl = document.getElementById('arc-console-screen-tag');
+    const bodyEl = document.getElementById('arc-console-screen-body');
+    if (!screen || !tagEl || !bodyEl) return;
+
+    screen.classList.remove('mode-shadow', 'mode-alert');
+    if (mode === 'shadow') screen.classList.add('mode-shadow');
+    else if (mode === 'alert') screen.classList.add('mode-alert');
+
+    tagEl.textContent = tag;
+    if (useGlitch) {
+        _applySilentCensorEffect(bodyEl, bodyText, 0.35);
+    } else {
+        if (arcGlitchRestoreTimer) {
+            clearTimeout(arcGlitchRestoreTimer);
+            arcGlitchRestoreTimer = null;
+        }
+        bodyEl.textContent = bodyText;
+    }
+}
+
+window.runArchitectAdviceQuery = function() {
+    if (!p) return;
+    _setConsoleActiveBtn('arc-btn-advice');
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const h = now.getHours();
+    const snap = _getCurfewSnapshot(now);
+    const maxHP = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
+    const hpCur = Math.floor(p.hp || 0);
+    const fatigue = Math.max(0, Math.min(100, Math.round(100 - (p.sp !== undefined ? p.sp : 100))));
+    const isSleeping = (typeof isSleepingNow === 'function') ? isSleepingNow(now) : false;
+    const vigilOn = (typeof isNightVigilActiveNow === 'function') ? isNightVigilActiveNow(now) : false;
+
+    const todayList = (typeof getTodayMissions === 'function') ? getTodayMissions() : [];
+    const activeIds = Object.keys(p.activeMissions || {});
+    const completedArr = Array.isArray(p.completedToday) ? p.completedToday : [];
+    const failedArr = (p.failedTodayDay === snap.bioDay && Array.isArray(p.failedToday)) ? p.failedToday : [];
+    const pendingList = todayList.filter(m => !completedArr.includes(m.id) && !failedArr.includes(m.id) && !activeIds.includes(m.id));
+    const activeNames = activeIds.map(id => {
+        const found = todayList.find(m => m.id === id);
+        return found ? found.title : id;
+    });
+
+    let directive = '';
+    let mode = 'normal';
+
+    if (p.penaltyActive) {
+        mode = 'alert';
+        directive = `PRIORIDAD CRÍTICA (${timeStr}): Zona de Penalización activa. Sella tu misión de castigo antes de hacer cualquier otra cosa para desbloquear el Sistema.`;
+    } else if (isSleeping) {
+        directive = `MODO HIBERNACIÓN (${timeStr}): Descanso activo. Guarda el teléfono y deja que tu HP (${hpCur}/${maxHP}) y Fatiga (${fatigue}%) se recuperen.`;
+    } else if (snap.minsLeft <= 0 && !vigilOn) {
+        mode = 'alert';
+        directive = `ALERTA DE DESVELO (${timeStr}): Toque de queda (${snap.curfewLabel}) ${snap.timeLeftLabel}. Activa Hibernación ahora mismo para frenar el drenaje de HP y Oro.`;
+    } else if (snap.minsLeft > 0 && snap.minsLeft <= 45) {
+        mode = 'alert';
+        if (activeNames.length > 0) {
+            directive = `CIERRE INMINENTE (${timeStr}): Faltan ${snap.minsLeft} min para tu toque de queda (${snap.curfewLabel}). Sella [${activeNames[0]}] ya y prepara Hibernación. Fatiga: ${fatigue}%.`;
+        } else if (pendingList.length > 0) {
+            directive = `CIERRE INMINENTE (${timeStr}): Quedan ${snap.minsLeft} min antes del toque de queda (${snap.curfewLabel}). Haz versión Rango C de [${pendingList[0].title}] o descansa ya. Fatiga: ${fatigue}%.`;
+        } else {
+            directive = `CIERRE LIMPIO (${timeStr}): Tablón liquidado y faltan ${snap.minsLeft} min para tu toque de queda (${snap.curfewLabel}). Activa Hibernación y asegura tu recuperación.`;
+        }
+    } else if (hpCur <= maxHP * 0.30) {
+        mode = 'alert';
+        directive = `VITALIDAD BAJA (${timeStr}): HP en ${hpCur}/${maxHP} y Fatiga ${fatigue}%. Evita mazmorras pesadas; recupera vida o sella misiones clave en Rango C. Toque de queda: ${snap.curfewLabel} (${snap.timeLeftLabel}).`;
+    } else if (activeNames.length > 0) {
+        directive = `DIRECTIVA ACTIVA (${timeStr}): Tienes en curso [${activeNames.join(', ')}]. Concéntrate en cerrarla antes de abrir otra. Fatiga actual: ${fatigue}%. Toque de queda: ${snap.curfewLabel} (${snap.timeLeftLabel}).`;
+    } else if (fatigue >= 80) {
+        mode = 'alert';
+        const nextHint = pendingList.length > 0 ? ` Si necesitas avanzar, usa Rango C en [${pendingList[0].title}].` : '';
+        directive = `FATIGA ALTA (${fatigue}% | ${timeStr}): Reduce carga física y evita sesiones largas.${nextHint} Toque de queda: ${snap.curfewLabel} (${snap.timeLeftLabel}).`;
+    } else if (pendingList.length > 0) {
+        const nextMission = pendingList[0];
+        const nightNote = (h >= 19 || h < 5) ? ' Prioriza cierres rápidos por ventana nocturna.' : '';
+        directive = `SIGUIENTE OBJETIVO (${timeStr}): Inicia [${nextMission.title}] (${pendingList.length} pendiente${pendingList.length === 1 ? '' : 's'} en el Tablón). Fatiga: ${fatigue}%. Margen hasta toque de queda (${snap.curfewLabel}): ${snap.timeLeftLabel}.${nightNote}`;
+    } else {
+        directive = `TABLÓN COMPLETADO (${timeStr}): ${todayList.length} directiva${todayList.length === 1 ? '' : 's'} sellada${todayList.length === 1 ? '' : 's'}, Fatiga en ${fatigue}%. Puedes abrir Cámara de Focus, explorar el Sonar o descansar temprano. Toque de queda: ${snap.curfewLabel} (${snap.timeLeftLabel}).`;
+    }
+
+    _lastArcTransmissionTag = '[ CONSULTA TÁCTICA // ¿QUÉ HAGO AHORA? ]';
+    _lastArcTransmissionText = directive;
+    _lastArcTransmissionTone = mode;
+    _renderConsoleScreen(_lastArcTransmissionTag, directive, mode, false);
+};
+
+window.runArchitectShadowReport = function() {
+    _setConsoleActiveBtn('arc-btn-shadows');
+    const rawLine = pickUnseenShadowReportLine();
+    const cleanMsg = stripAllSystemEmojis(formatAiTemplate(rawLine));
+    _lastArcTransmissionTag = '[ REPORTE DE SOMBRAS // BARAJA SIN REPETICIÓN ]';
+    _lastArcTransmissionText = cleanMsg;
+    _lastArcTransmissionTone = 'shadow';
+    _renderConsoleScreen(_lastArcTransmissionTag, cleanMsg, 'shadow', true);
+};
+
+window.runArchitectDiagnostic = function() {
+    if (!p) return;
+    _setConsoleActiveBtn('arc-btn-diag');
+
+    const now = new Date();
+    const snap = _getCurfewSnapshot(now);
+    const maxHP = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
+    const buffs = (typeof getActiveBuffsList === 'function') ? getActiveBuffsList(now.getTime(), snap.bioDay, maxHP) : [];
+    const buffSummary = buffs.length > 0
+        ? `${buffs.length} (${buffs.slice(0, 3).map(b => b.lbl).join(', ')}${buffs.length > 3 ? '...' : ''})`
+        : 'Ninguno activo';
+
+    const tankObj = p.shadowArmy && p.shadowArmy.tank ? p.shadowArmy.tank : null;
+    const tankEquipped = Array.isArray(p.equippedShadows) && p.equippedShadows.includes('tank');
+    const tankDelayOn = p.tankCurfewDelayDay === snap.bioDay;
+    let tankStatus = 'Bloqueado (Niv. 48)';
+    if (tankObj && tankObj.unlocked) {
+        const uses = tankObj.usesLeft !== undefined ? tankObj.usesLeft : 2;
+        tankStatus = `${tankEquipped ? 'EN GUARDIA' : 'Reserva'} (${uses}/2)${tankDelayOn ? ' +45m' : ''}`;
+    }
+
+    const vigilActive = (typeof isNightVigilActiveNow === 'function') ? isNightVigilActiveNow(now) : false;
+    const vigilStatus = vigilActive
+        ? 'ACTIVO (hasta 11:20 PM)'
+        : (p.nightPassActive === snap.bioDay ? 'Vencido hoy' : 'Inactivo');
+
+    const curLvl = Math.max(1, Math.floor(p.level || 1));
+    const curXp = Math.max(0, Math.floor(p.xp || 0));
+    const maxXp = Math.max(1, Math.floor(p.maxXp || (typeof getRequiredXpForLevel === 'function' ? getRequiredXpForLevel(curLvl) : 55)));
+    const xpRem = Math.max(0, maxXp - curXp);
+
+    const canonCommanders = [
+        { id: 'igris', name: 'Igris', lvl: 40 },
+        { id: 'tank', name: 'Tank', lvl: 48 },
+        { id: 'iron', name: 'Iron', lvl: 52 },
+        { id: 'tusk', name: 'Tusk', lvl: 72 },
+        { id: 'beru', name: 'Beru', lvl: 90 }
+    ];
+    const nextCmd = canonCommanders.find(c => {
+        const unlocked = p.shadowArmy && p.shadowArmy[c.id] && p.shadowArmy[c.id].unlocked;
+        return !unlocked && curLvl < c.lvl;
+    });
+    const nextCmdLabel = nextCmd
+        ? `${nextCmd.name} (Niv. ${nextCmd.lvl}) — faltan ${nextCmd.lvl - curLvl} niv.`
+        : (curLvl >= 90 ? 'Legión canon completa (5/5)' : 'Listos para extraer en Santuario');
+
+    const screen = document.getElementById('arc-console-screen');
+    const tagEl = document.getElementById('arc-console-screen-tag');
+    const bodyEl = document.getElementById('arc-console-screen-body');
+    if (!screen || !tagEl || !bodyEl) return;
+
+    screen.classList.remove('mode-shadow', 'mode-alert');
+    if (snap.minsLeft <= 0 && !vigilActive) screen.classList.add('mode-alert');
+    tagEl.textContent = '[ DIAGNÓSTICO TÉCNICO DEL NÚCLEO ]';
+
+    if (arcGlitchRestoreTimer) {
+        clearTimeout(arcGlitchRestoreTimer);
+        arcGlitchRestoreTimer = null;
+    }
+
+    bodyEl.innerHTML = `
+        <div class="arc-diag-grid">
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">TOQUE DE QUEDA</span>
+                <span class="arc-diag-val ${snap.minsLeft <= 0 && !vigilActive ? 'is-alert' : ''}">${_escapeArcHtml(snap.curfewLabel)} (${_escapeArcHtml(snap.timeLeftLabel)})</span>
+            </div>
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">TANK</span>
+                <span class="arc-diag-val ${tankEquipped ? 'is-shadow' : ''}">${_escapeArcHtml(tankStatus)}</span>
+            </div>
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">PASE VIGILIA</span>
+                <span class="arc-diag-val">${_escapeArcHtml(vigilStatus)}</span>
+            </div>
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">BUFFS ACTIVOS</span>
+                <span class="arc-diag-val">${_escapeArcHtml(buffSummary)}</span>
+            </div>
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">PRÓX. NIVEL</span>
+                <span class="arc-diag-val">NV. ${curLvl + 1} (faltan ${xpRem} EXP)</span>
+            </div>
+            <div class="arc-diag-row">
+                <span class="arc-diag-key">PRÓX. COMANDANTE</span>
+                <span class="arc-diag-val is-shadow">${_escapeArcHtml(nextCmdLabel)}</span>
+            </div>
+        </div>
+    `;
+};
+
+window.openReg10FromConsole = function() {
+    closeModal('architect-console-modal', true);
+    if (typeof openNotifHistoryModal === 'function') openNotifHistoryModal();
+};
+
+function openArchitectConsoleModal() {
+    _arcHasUnread = false;
+    _syncArcCoreUnreadUI();
+
+    let modal = document.getElementById('architect-console-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'architect-console-modal';
+        modal.className = 'modal';
+        modal.addEventListener('click', (ev) => {
+            if (ev.target === modal) closeModal('architect-console-modal', true);
+        });
+        document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+        <div class="modal-content arc-console-modal-content">
+            <div class="arc-console-head">
+                <div class="arc-console-title-wrap">
+                    <span class="arc-core-dot"></span>
+                    <span>[ CONSOLA DEL ARQUITECTO ]</span>
+                </div>
+                <button type="button" class="arc-console-close-x" onclick="closeModal('architect-console-modal', true)" aria-label="Cerrar consola">×</button>
+            </div>
+            <div class="arc-console-screen" id="arc-console-screen">
+                <div class="arc-console-screen-tag" id="arc-console-screen-tag">[ TRANSMISIÓN DEL ARQUITECTO ]</div>
+                <div class="arc-console-screen-body" id="arc-console-screen-body"></div>
+            </div>
+            <div class="arc-console-actions">
+                <button type="button" class="arc-console-btn" id="arc-btn-advice" onclick="runArchitectAdviceQuery()">[ ¿QUÉ HAGO AHORA? ]</button>
+                <button type="button" class="arc-console-btn btn-shadow" id="arc-btn-shadows" onclick="runArchitectShadowReport()">[ REPORTE DE SOMBRAS ]</button>
+                <button type="button" class="arc-console-btn" id="arc-btn-diag" onclick="runArchitectDiagnostic()">[ DIAGNÓSTICO ]</button>
+                <button type="button" class="arc-console-btn btn-reg" id="arc-btn-reg10" onclick="openReg10FromConsole()">[ VER REG 10 ]</button>
+            </div>
+            <button type="button" class="btn btn-main" style="width:100%; padding:9px !important; font-size:0.74em !important;" onclick="closeModal('architect-console-modal', true)">CERRAR CONSOLA</button>
+        </div>
+    `;
+
+    modal.style.display = 'flex';
+    _renderConsoleScreen(_lastArcTransmissionTag, _lastArcTransmissionText, _lastArcTransmissionTone, true);
+}
+window.openArchitectConsoleModal = openArchitectConsoleModal;
+
+window.handleArchitectCoreTap = function() {
+    if (typeof _evalArcPulseClick === 'function') _evalArcPulseClick();
+    openArchitectConsoleModal();
+};
+
+window.handleArcTxStripTap = function() {
+    dismissArcTransmission();
+    openArchitectConsoleModal();
+};
 
 function getActiveBuffsList(now, currentDayStr, maxHP) {
     if (!p) return [];
@@ -1693,10 +2148,14 @@ function updateHUD() {
     let headerEl = document.querySelector('.header');
     if (headerEl) headerEl.classList.toggle('arc-sovereign-mode', isGildedOn);
 
-    let sysBarAnim = document.querySelector('.sys-log');
-    if (sysBarAnim) {
-        sysBarAnim.classList.toggle('arc-celestial-pulse', isGildedOn);
-        sysBarAnim.classList.toggle('arc-anomaly-pulse', isEclipseOn);
+    let arcTopEl = document.getElementById('arc-core-topbar');
+    if (arcTopEl) {
+        arcTopEl.classList.toggle('arc-celestial-pulse', isGildedOn);
+        arcTopEl.classList.toggle('arc-anomaly-pulse', isEclipseOn);
+    }
+    let arcStripEl = document.getElementById('arc-tx-strip');
+    if (arcStripEl) {
+        arcStripEl.classList.toggle('arc-anomaly-pulse', isEclipseOn);
     }
 
     let stealthSlot = document.getElementById('sl-stealth-banner-slot');
@@ -1777,17 +2236,6 @@ function updateHUD() {
     safeSetText('prof-streak', `${p.perfectDays} Días`);
     safeSetText('prof-missions', p.totalMissions || 0);
     safeSetText('profile-version', typeof VERSION !== 'undefined' ? VERSION : '---');
-
-    let sysBarEl = document.querySelector('.sys-log');
-    if (sysBarEl && !document.getElementById('btn-notif-log')) {
-        let logBtn = document.createElement('button');
-        logBtn.id = 'btn-notif-log';
-        logBtn.className = 'btn btn-blue';
-        logBtn.style.cssText = 'margin-left:auto; padding:3px 8px; font-size:0.72em; flex-shrink:0;';
-        logBtn.innerText = 'REG 10';
-        logBtn.onclick = (ev) => { ev.stopPropagation(); openNotifHistoryModal(); };
-        sysBarEl.appendChild(logBtn);
-    }
 
 let oldArcRowEl = document.getElementById('prof-arc-row');
     if (oldArcRowEl) oldArcRowEl.remove();
@@ -2064,75 +2512,26 @@ function stopStudy() {
 }
 
 window.setSysLogCollapsed = function(collapsed) {
-    const sysBar = document.querySelector('.sys-log');
-    if (!sysBar) return;
-    if (collapsed && aiTypewriterTimer) {
-        clearInterval(aiTypewriterTimer);
-        aiTypewriterTimer = null;
+    if (collapsed && typeof dismissArcTransmission === 'function') {
+        dismissArcTransmission();
     }
-    let handle = document.getElementById('sys-log-restore-handle');
-    if (!handle && sysBar.parentElement) {
-        handle = document.createElement('div');
-        handle.id = 'sys-log-restore-handle';
-        handle.className = 'sys-log-restore-handle';
-        handle.innerHTML = `<svg viewBox="0 0 24 10" width="28" height="10" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"><polyline points="4,2 12,8 20,2"/></svg>`;
-        handle.onclick = () => window.setSysLogCollapsed(false);
-        sysBar.parentElement.insertBefore(handle, sysBar.nextSibling);
-    }
-    sysBar.classList.toggle('sys-log-collapsed', !!collapsed);
-    if (handle) handle.classList.toggle('visible', !!collapsed);
     if (collapsed && typeof dismissActiveHoloToast === 'function') {
         dismissActiveHoloToast();
     }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    const sysBar = document.querySelector('.sys-log');
-    if (sysBar) {
-        sysBar.style.cursor = 'pointer';
-        let touchStartY = null;
-        let swipedUp = false;
-
-        sysBar.addEventListener('pointerdown', (e) => {
-            touchStartY = e.clientY;
-            swipedUp = false;
-        }, { passive: true });
-
-        sysBar.addEventListener('pointermove', (e) => {
-            if (touchStartY === null) return;
-            if (e.clientY - touchStartY < -14) {
-                swipedUp = true;
-                touchStartY = null;
-                window.setSysLogCollapsed(true);
-            }
-        }, { passive: true });
-
-        sysBar.addEventListener('pointerup', () => {
-            touchStartY = null;
-        }, { passive: true });
-
-        sysBar.addEventListener('click', (e) => {
-            if (swipedUp) {
-                swipedUp = false;
-                return;
-            }
-            if (e.target.closest('#btn-notif-log')) return;
-            if (typeof _evalArcPulseClick === 'function') _evalArcPulseClick();
-            if (typeof triggerAiMonarchComment === 'function') triggerAiMonarchComment('ai_thoughts');
-        });
-    }
-
     // Activar la pantalla de bienvenida estilo IA al abrir la app
     if (typeof initAiBootScreen === 'function') {
         setTimeout(initAiBootScreen, 350);
     }
 
-    // Inicializar la barra superior con el primer mensaje conversacional de la IA
+    // Transmisión contextual inicial al abrir la app (100% silenciosa, cooldown 25s)
     setTimeout(() => {
-        if (typeof triggerAiMonarchComment === 'function') triggerAiMonarchComment();
-    }, 1200);
-
-scheduleAiRotation(AI_ROTATION_NORMAL_MS);
+        if (typeof triggerAiMonarchComment === 'function') {
+            triggerAiMonarchComment(null, { event: 'boot' });
+        }
+    }, 1050);
 });
 /* ==========================================================================
    6. CINEMÁTICA OFICIAL DE CAMBIO DE CLASE Y DESPERTAR DE TÍTULOS (MANHWA)

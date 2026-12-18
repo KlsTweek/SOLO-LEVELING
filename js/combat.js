@@ -729,6 +729,9 @@ function checkLevelUpAfterSeal(maxHP, currentDayStr) {
         if (typeof showLevelUpCinematic === "function") {
             showLevelUpCinematic(startLvl, p.level, levelsGained * 3);
         }
+        if (typeof triggerAiMonarchComment === "function") {
+            triggerAiMonarchComment('ai_thoughts', { event: 'level_up' });
+        }
     }
 }
 
@@ -823,6 +826,9 @@ function executeSealRankC() {
     if (typeof renderBosses === "function") renderBosses();
     if (typeof renderInventory === "function") renderInventory();
     saveData();
+    if (typeof triggerAiMonarchComment === "function") {
+        triggerAiMonarchComment(null, { event: 'mission_seal' });
+    }
 }
 
 function executeSealFailToday() {
@@ -890,6 +896,9 @@ function executeSealFailToday() {
     if (typeof renderRoutine === "function") renderRoutine();
     if (typeof renderBosses === "function") renderBosses();
     saveData();
+    if (typeof triggerAiMonarchComment === "function") {
+        triggerAiMonarchComment('stamina_status', { event: 'mission_fail', tone: 'alert' });
+    }
 }
 
 function executeSealSuccess(forcedCrit = false) {
@@ -1306,6 +1315,9 @@ function executeSealSuccess(forcedCrit = false) {
     if (typeof renderBosses === "function") renderBosses();
     if (typeof renderInventory === "function") renderInventory();
     saveData();
+    if (typeof triggerAiMonarchComment === "function") {
+        triggerAiMonarchComment(null, { event: 'mission_seal' });
+    }
 }
 
 function triggerBeruPredation(sourceLabel = '') {

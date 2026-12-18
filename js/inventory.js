@@ -746,6 +746,9 @@ if (REAL_ACTION_IDS.includes(item.id)) { let todayKey = (typeof getBiologicalDay
         if (typeof updateHUD === "function") updateHUD(); 
         renderShop(); 
         renderInventory();
+        if (typeof triggerAiMonarchComment === "function") {
+            triggerAiMonarchComment('tab_shop', { event: 'shop_buy' });
+        }
     }
 }
 /* ==========================================================================

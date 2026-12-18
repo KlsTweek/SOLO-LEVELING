@@ -73,6 +73,7 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     extractionBuffUntil: null,
     history: { deaths: 0, goldLost: 0, itemsBroken: 0 },
     _arcFlags: {},
+    _aiSeenBag: {},
     lifeModules: { workRoute: true, university: true, vacationMode: false },
     soundVolume: 1.0,
     lastBackupAt: 0
@@ -698,10 +699,13 @@ function formatTime(mins) {
 }
 
 function sysLog(msg) {
+    if (typeof showArcTransmission === 'function') {
+        showArcTransmission(msg, { tag: '[ TRANSMISIÓN DEL SISTEMA ]' });
+        return;
+    }
     const el = document.getElementById('sys-message');
-    if(!el) return;
-    el.style.opacity = 0;
-    setTimeout(() => { el.innerText = msg; el.style.opacity = 1; }, 300);
+    if (!el) return;
+    el.textContent = msg;
 }
 
 function getRequiredXpForLevel(lvl) {
@@ -776,6 +780,9 @@ window.grantPlayerXP = function(amount = 0) {
         if (typeof playSystemSound === "function") playSystemSound('level_chord');
         if (typeof showLevelUpCinematic === "function") {
             showLevelUpCinematic(startLvl, p.level, levelsGained * 3);
+        }
+        if (typeof triggerAiMonarchComment === "function") {
+            triggerAiMonarchComment('ai_thoughts', { event: 'level_up' });
         }
         if (typeof saveData === "function") saveData();
     }

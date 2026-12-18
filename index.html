@@ -238,9 +238,19 @@
         <!-- CABECERA PERMANENTE (HUD DEL MONARCA) -->
     <div class="header">
         <div id="sl-stealth-banner-slot"></div>
-        <div class="sys-log">
-            <span class="log-blink">●</span>
-            <span id="sys-message">SISTEMA DEL MONARCA ACTIVO</span>
+        <div class="arc-core-topbar" id="arc-core-topbar">
+            <button type="button" class="arc-core-btn" id="btn-arc-core" onclick="handleArchitectCoreTap()" aria-label="Núcleo del Arquitecto">
+                <span class="arc-core-dot" id="arc-core-dot"></span>
+                <span class="arc-core-bracket">[</span>
+                <span class="arc-core-label">NÚCLEO DEL ARQUITECTO</span>
+                <span class="arc-core-bracket">]</span>
+            </button>
+            <button type="button" class="arc-reg-btn" id="btn-notif-log" onclick="openNotifHistoryModal()">REG 10</button>
+        </div>
+        <div class="arc-tx-strip" id="arc-tx-strip" role="status" aria-live="polite" onclick="handleArcTxStripTap()">
+            <span class="arc-tx-indicator"></span>
+            <span id="sys-message" class="arc-tx-text">SISTEMA DEL MONARCA ACTIVO</span>
+            <button type="button" class="arc-tx-close" onclick="event.stopPropagation(); dismissArcTransmission();" aria-label="Cerrar transmisión">×</button>
         </div>
 
         <div class="hud-row">
