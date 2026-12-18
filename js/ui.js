@@ -525,6 +525,9 @@ function openArcProtocolsModal() {
 function openModal(id) { 
     let m = document.getElementById(id); 
     if (m) m.style.display = 'flex'; 
+    if (id === 'schedule-modal' && typeof renderLifeModulesUI === 'function') {
+        renderLifeModulesUI();
+    }
 }
 
 function closeModal(id) { 

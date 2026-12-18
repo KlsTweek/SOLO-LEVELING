@@ -624,6 +624,24 @@
     <div class="modal" id="schedule-modal">
         <div class="modal-content">
             <h2 class="modal-title">Configurar Ciclo</h2>
+            <div class="sl-life-modules-box">
+                <div class="sl-life-modules-title">MODOS DE VIDA ACTIVOS</div>
+                <div class="sl-life-modules-grid">
+                    <button type="button" class="sl-holo-switch active" id="lm-toggle-workRoute" aria-pressed="true" onclick="toggleLifeModule('workRoute')">
+                        <span class="sl-holo-switch-label">Trabajo y Ruta</span>
+                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+                    </button>
+                    <button type="button" class="sl-holo-switch active" id="lm-toggle-university" aria-pressed="true" onclick="toggleLifeModule('university')">
+                        <span class="sl-holo-switch-label">Ciclo Universitario</span>
+                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+                    </button>
+                    <button type="button" class="sl-holo-switch" id="lm-toggle-vacationMode" aria-pressed="false" onclick="toggleLifeModule('vacationMode')">
+                        <span class="sl-holo-switch-label">Modo Vacaciones</span>
+                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">OFF</span></span>
+                    </button>
+                </div>
+                <button type="button" class="btn sl-no-work-btn" id="btn-no-work-today" onclick="toggleNoWorkToday()">HOY NO TRABAJO (EXIMIR SOLO HOY)</button>
+            </div>
             <input type="text" class="input-dark" id="sched-name" placeholder="Materia (Ej: Publicidad)">
             <select class="input-dark" id="sched-type">
                 <option value="class">Clase Universitaria</option>

@@ -2190,17 +2190,67 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         if (typeof renderRoutine === "function") renderRoutine();
         systemNotify("🛣️ Bitácora Vial activada: Las misiones de Ruta Los Chorros están disponibles nuevamente hoy.", "info");
     } else if (item.id === "work_pass") {
-        if (!p.completedToday) p.completedToday = [];
-        ['m_work', 'm_traffic_ida', 'm_traffic_vuelta'].forEach(mid => {
-            if (!p.completedToday.includes(mid)) {
-                p.completedToday.push(mid);
-                p.totalMissions = (p.totalMissions || 0) + 1;
-            }
-            if (p.activeMissions && p.activeMissions[mid]) delete p.activeMissions[mid];
+        let todayList = (typeof getTodayMissions === "function") ? getTodayMissions() : [];
+        let doneArr = Array.isArray(p.completedToday) ? p.completedToday : [];
+        let failedArr = (p.failedTodayDay === currentDayStr && Array.isArray(p.failedToday)) ? p.failedToday : [];
+        let pendingMissions = todayList.filter(m => !doneArr.includes(m.id) && !failedArr.includes(m.id));
+
+        let opts = [];
+        if (!p.studyCompletedToday) {
+            opts.push({ value: '__study_focus__', label: '[FOCUS] Repaso Cognitivo (0/25m)' });
+        }
+        pendingMissions.forEach(m => {
+            opts.push({ value: m.id, label: `[${m.rank || 'B'}] ${m.title}` });
         });
-        p.xp += 60;
-        if (typeof renderRoutine === "function") renderRoutine();
-        systemNotify("🎫 Sello de Exención Laboral validado: Día sin turno laboral justificado (+60 XP y Racha protegida).", "success");
+
+        if (opts.length === 0) {
+            systemNotify("🎫 No tienes misiones pendientes hoy para eximir.", "info");
+            return;
+        }
+
+        if (typeof closeModal === "function") closeModal('inspect-modal');
+
+        if (typeof openSystemPickerModal === "function") {
+            openSystemPickerModal(
+                'SELLO DE EXENCIÓN',
+                '[ ELIGE MISIÓN PENDIENTE A EXIMIR ]',
+                opts,
+                '',
+                (val, lbl) => {
+                    if (!p) return;
+                    let passIdx = (p.inventory && p.inventory[idx] && p.inventory[idx].id === 'work_pass')
+                        ? idx
+                        : (p.inventory ? p.inventory.findIndex(x => x.id === 'work_pass') : -1);
+                    if (passIdx === -1) {
+                        systemNotify("No se encontró el Sello de Exención en tu inventario.", "danger");
+                        return;
+                    }
+
+                    if (val === '__study_focus__') {
+                        p.studyCompletedToday = true;
+                    } else {
+                        if (!Array.isArray(p.completedToday)) p.completedToday = [];
+                        if (!p.completedToday.includes(val)) {
+                            p.completedToday.push(val);
+                            p.totalMissions = (p.totalMissions || 0) + 1;
+                        }
+                        if (p.activeMissions && p.activeMissions[val]) delete p.activeMissions[val];
+                        if (p.missionTimestampsDay !== currentDayStr || !p.missionTimestampsToday) {
+                            p.missionTimestampsDay = currentDayStr;
+                            p.missionTimestampsToday = {};
+                        }
+                        p.missionTimestampsToday[val] = Date.now();
+                    }
+
+                    finalizeInventoryConsumption(passIdx);
+                    if (typeof renderRoutine === "function") renderRoutine();
+                    if (typeof syncDailyTacticalCheckpoints === "function") syncDailyTacticalCheckpoints();
+                    if (typeof updateHUD === "function") updateHUD();
+                    systemNotify(`🎫 Sello de Exención aplicado a ${lbl}: Eximida con 0 Fatiga, sin pérdida de HP y racha conservada.`, "gold");
+                }
+            );
+        }
+        return;
     } else if (item.id === "lunch_ticket") {
         let h = new Date().getHours();
         let m = new Date().getMinutes();
@@ -2323,6 +2373,15 @@ function sanitizeImportedSoul(raw) {
     if (!raw.history || typeof raw.history !== 'object') raw.history = { deaths: 0, goldLost: 0, itemsBroken: 0 };
     if (!raw.timeStats || typeof raw.timeStats !== 'object') raw.timeStats = { work: 0, study: 0, traffic: 0, total: 0 };
     if (!raw._arcFlags || typeof raw._arcFlags !== 'object') raw._arcFlags = {};
+    if (!raw.lifeModules || typeof raw.lifeModules !== 'object') {
+        raw.lifeModules = { workRoute: true, university: true, vacationMode: false };
+    } else {
+        raw.lifeModules = {
+            workRoute: typeof raw.lifeModules.workRoute === 'boolean' ? raw.lifeModules.workRoute : true,
+            university: typeof raw.lifeModules.university === 'boolean' ? raw.lifeModules.university : true,
+            vacationMode: typeof raw.lifeModules.vacationMode === 'boolean' ? raw.lifeModules.vacationMode : false
+        };
+    }
     return raw;
 }
 
@@ -2337,6 +2396,7 @@ function importData(event) {
                         if (cleanSoul && cleanSoul.level >= 1) {
                 const applySoul = () => {
                     p = cleanSoul;
+                    if (typeof ensureLifeModules === 'function') ensureLifeModules();
                     if (typeof ensureSevenSlotEquipment === 'function') ensureSevenSlotEquipment();
                     if (typeof ensureShadowStructure === 'function') ensureShadowStructure();
                     saveData();

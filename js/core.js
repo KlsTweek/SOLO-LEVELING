@@ -71,8 +71,23 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     spDiscountUntil: null,
     extractionBuffUntil: null,
     history: { deaths: 0, goldLost: 0, itemsBroken: 0 },
-    _arcFlags: {}
+    _arcFlags: {},
+    lifeModules: { workRoute: true, university: true, vacationMode: false }
 };
+
+function ensureLifeModules() {
+    if (!p) return { workRoute: true, university: true, vacationMode: false };
+    if (!p.lifeModules || typeof p.lifeModules !== 'object') {
+        p.lifeModules = { workRoute: true, university: true, vacationMode: false };
+    } else {
+        if (typeof p.lifeModules.workRoute !== 'boolean') p.lifeModules.workRoute = true;
+        if (typeof p.lifeModules.university !== 'boolean') p.lifeModules.university = true;
+        if (typeof p.lifeModules.vacationMode !== 'boolean') p.lifeModules.vacationMode = false;
+    }
+    return p.lifeModules;
+}
+window.ensureLifeModules = ensureLifeModules;
+ensureLifeModules();
 
 let expectedAnswer = 0;
 let pendingReward = null;
@@ -147,6 +162,7 @@ function loadData() {
     let saved = raw ? JSON.parse(raw) : null;
     if (saved) {
         p = saved;
+        ensureLifeModules();
         return true;
     }
     return false;
@@ -872,8 +888,9 @@ function checkDaily(forcedDayStr = null) {
             }
 
             if (typeof getTodayMissions === "function") {
-                let expMissions = getTodayMissions(yestDay).length + 1;
-                let compMissions = (p.completedToday ? p.completedToday.length : 0) + (p.studyCompletedToday ? 1 : 0);
+                let yestList = getTodayMissions(yestDay);
+                let expMissions = yestList.length + 1;
+                let compMissions = yestList.filter(m => p.completedToday && p.completedToday.includes(m.id)).length + (p.studyCompletedToday ? 1 : 0);
                 let missed = Math.max(0, expMissions - compMissions);
 
                 if (missed === 0 && expMissions > 0) {
@@ -1034,15 +1051,15 @@ function checkDaily(forcedDayStr = null) {
                 p.inventory.push({
                     id: "work_pass",
                     icon: "🎫",
-                    title: "Sello de Exención Laboral",
-                    desc: "Salvoconducto oficial de la Asociación: Úsalo en un día entre semana que no te toque trabajar. Sella al instante tu Jornada Operativa (y Ruta Los Chorros) sin gastar SP ni exigir tiempo, protegiendo tu Racha Perfecta.",
+                    title: "Sello de Exención",
+                    desc: "Salvoconducto oficial de la Asociación: Al activarlo abre un selector táctico para eximir cualquier misión pendiente de hoy (incluido Repaso Cognitivo) con 0 Fatiga, conservando tu racha y sin perder HP.",
                     rank: "A",
                     type: "item"
                 });
             }
 
             if (typeof systemNotify === "function") {
-                systemNotify(isDeluxe ? "¡Cofre del Monarca y 2 Sellos de Exención Laboral recibidos!" : "Suministros Semanales y 2 Sellos de Exención Laboral recibidos.", "gold");
+                systemNotify(isDeluxe ? "¡Cofre del Monarca y 2 Sellos de Exención recibidos!" : "Suministros Semanales y 2 Sellos de Exención recibidos.", "gold");
             }
         }
     }
@@ -1053,8 +1070,8 @@ function checkDaily(forcedDayStr = null) {
             p.inventory.push({
                 id: "work_pass",
                 icon: "🎫",
-                title: "Sello de Exención Laboral",
-                desc: "Salvoconducto oficial de la Asociación: Úsalo en un día entre semana que no te toque trabajar. Sella al instante tu Jornada Operativa (y Ruta Los Chorros) sin gastar SP ni exigir tiempo, protegiendo tu Racha Perfecta.",
+                title: "Sello de Exención",
+                desc: "Salvoconducto oficial de la Asociación: Al activarlo abre un selector táctico para eximir cualquier misión pendiente de hoy (incluido Repaso Cognitivo) con 0 Fatiga, conservando tu racha y sin perder HP.",
                 rank: "A",
                 type: "item"
             });

@@ -129,7 +129,31 @@ function getTodayMissions(forcedDay = null) {
         ? p.customSubOverrideId
         : (weekdaySubRotation[currentDay] || 'm_phys');
 
+    let lm = (p && p.lifeModules && typeof p.lifeModules === 'object')
+        ? p.lifeModules
+        : { workRoute: true, university: true, vacationMode: false };
+    let evalDayKey = (forcedDay !== null && p && p.lastLogin) ? p.lastLogin : todayKey;
+    let noWorkToday = !!(p && p.noWorkDayStr === evalDayKey);
+    let vacationMode = (lm.vacationMode === true);
+    let hideWorkRoute = (lm.workRoute === false) || noWorkToday;
+
     rawList.forEach(m => {
+        if (vacationMode) {
+            if (m.id === 'm_workout' || m.id === 'm_hydration') {
+                list.push(m);
+            } else if (ROTATABLE_SUB_IDS.includes(m.id)) {
+                let alreadyDoneOrActive = (p && Array.isArray(p.completedToday) && p.completedToday.includes(m.id)) || (p && p.activeMissions && p.activeMissions[m.id]);
+                if (m.id === todayRotatedSub || alreadyDoneOrActive) {
+                    list.push(m);
+                }
+            }
+            return;
+        }
+
+        if (hideWorkRoute && (m.id === 'm_work' || m.id === 'm_traffic_ida' || m.id === 'm_traffic_vuelta')) {
+            return;
+        }
+
         if (forcedDay === null && !hasExtraPass) {
             if (m.id === 'm_traffic_ida' && currentHour >= 14 && !(p.activeMissions && p.activeMissions['m_traffic_ida']) && !idaCompleted) return;
             if (m.id === 'm_traffic_vuelta' && currentHour < 14 && !idaReadyAfter30s) return;
@@ -144,8 +168,9 @@ function getTodayMissions(forcedDay = null) {
         list.push(m);
     });
 
-    if (p && p.schedules && p.schedules.length > 0) {
+    if (!vacationMode && p && p.schedules && p.schedules.length > 0) {
         p.schedules.forEach((sched, idx) => {
+            if (lm.university === false && sched.type === 'class') return;
             let daysArr = Array.isArray(sched.days) ? sched.days : [parseInt(sched.day)];
             if (daysArr.includes(currentDay)) {
                 let showByShift = true;
@@ -2579,7 +2604,95 @@ function renderSchedules() {
         </div>`;
     });
     listEl.innerHTML = html;
+    if (typeof renderLifeModulesUI === 'function') renderLifeModulesUI();
 }
+
+function renderLifeModulesUI() {
+    if (!p) return;
+    if (typeof ensureLifeModules === 'function') ensureLifeModules();
+    let lm = p.lifeModules || { workRoute: true, university: true, vacationMode: false };
+    let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
+    let noWorkActive = (p.noWorkDayStr === todayKey);
+
+    const syncBtn = (id, isOn) => {
+        let el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('active', !!isOn);
+        el.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        let stateEl = el.querySelector('.sl-holo-switch-state');
+        if (stateEl) stateEl.textContent = isOn ? 'ON' : 'OFF';
+    };
+
+    syncBtn('lm-toggle-workRoute', lm.workRoute !== false);
+    syncBtn('lm-toggle-university', lm.university !== false);
+    syncBtn('lm-toggle-vacationMode', lm.vacationMode === true);
+
+    let noWorkBtn = document.getElementById('btn-no-work-today');
+    if (noWorkBtn) {
+        noWorkBtn.classList.toggle('active', noWorkActive);
+        noWorkBtn.textContent = noWorkActive
+            ? 'HOY NO TRABAJO (EXENTO SOLO HOY) — [ACTIVO]'
+            : 'HOY NO TRABAJO (EXIMIR SOLO HOY)';
+    }
+}
+window.renderLifeModulesUI = renderLifeModulesUI;
+
+window.toggleLifeModule = function(moduleKey) {
+    if (!p) return;
+    if (typeof ensureLifeModules === 'function') ensureLifeModules();
+    if (!['workRoute', 'university', 'vacationMode'].includes(moduleKey)) return;
+
+    p.lifeModules[moduleKey] = !p.lifeModules[moduleKey];
+    let isOn = p.lifeModules[moduleKey];
+    if (typeof playSystemSound === 'function') playSystemSound('check');
+
+    saveData();
+    renderLifeModulesUI();
+    if (typeof renderRoutine === 'function') renderRoutine();
+    if (typeof syncDailyTacticalCheckpoints === 'function') syncDailyTacticalCheckpoints();
+    if (typeof syncMissingMissionsWithSW === 'function') syncMissingMissionsWithSW();
+    if (typeof updateHUD === 'function') updateHUD();
+
+    const labels = {
+        workRoute: isOn ? 'Trabajo y Ruta activado.' : 'Trabajo y Ruta desactivado (oculto del tablón y avisos silenciados).',
+        university: isOn ? 'Ciclo Universitario activado.' : 'Ciclo Universitario desactivado (clases ocultas; tutorías intactas).',
+        vacationMode: isOn ? 'Modo Vacaciones ACTIVADO: Modo Mantenimiento activo sin afectar tu racha.' : 'Modo Vacaciones desactivado: Rutina regular restaurada.'
+    };
+    if (typeof systemNotify === 'function') systemNotify(labels[moduleKey], isOn && moduleKey === 'vacationMode' ? 'gold' : 'info');
+};
+
+window.toggleNoWorkToday = function() {
+    if (!p) return;
+    let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
+    let activating = (p.noWorkDayStr !== todayKey);
+
+    if (activating) {
+        p.noWorkDayStr = todayKey;
+        p._pendingAutoDepart = null;
+        if (typeof cancelMissionNativeReminders === 'function') cancelMissionNativeReminders('auto_depart_confirm');
+        if (typeof _closeSwNotificationByTag === 'function') _closeSwNotificationByTag('sl-net-depart');
+        document.getElementById('sl-auto-depart-modal')?.remove();
+    } else {
+        p.noWorkDayStr = null;
+    }
+
+    if (typeof playSystemSound === 'function') playSystemSound('check');
+    saveData();
+    renderLifeModulesUI();
+    if (typeof renderRoutine === 'function') renderRoutine();
+    if (typeof syncDailyTacticalCheckpoints === 'function') syncDailyTacticalCheckpoints();
+    if (typeof syncMissingMissionsWithSW === 'function') syncMissingMissionsWithSW();
+    if (typeof updateHUD === 'function') updateHUD();
+
+    if (typeof systemNotify === 'function') {
+        systemNotify(
+            activating
+                ? 'Hoy no trabajo: Trabajo y Ruta eximidos solo por hoy. Tablón y Checkpoints actualizados.'
+                : 'Turno laboral reactivado para hoy.',
+            activating ? 'gold' : 'info'
+        );
+    }
+};
 /* ==========================================================================
    9. SINCRONIZADOR DEL PIE DE MISIÓN DIARIA Y DESANGRADO NOCTURNO (10:00 PM)
    ========================================================================== */
@@ -2808,7 +2921,11 @@ function syncDailyTacticalCheckpoints() {
     let dow = (typeof getBiologicalDateObj === 'function') ? getBiologicalDateObj(now).getDay() : now.getDay();
     let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr(now) : now.toDateString();
     let isWeekday = (dow >= 1 && dow <= 5);
-    let noWorkToday = (p.noWorkDayStr === todayKey);
+    let lm = (p.lifeModules && typeof p.lifeModules === 'object')
+        ? p.lifeModules
+        : { workRoute: true, university: true, vacationMode: false };
+    let vacationMode = (lm.vacationMode === true);
+    let noWorkToday = (p.noWorkDayStr === todayKey) || (lm.workRoute === false) || vacationMode;
 
     let prof = ensureWorkTelemetryProfile();
     let checkpoints = [];
@@ -2936,26 +3053,28 @@ function syncDailyTacticalCheckpoints() {
         }
 
         // Programar desde hoy el aviso de Salida Matutina del próximo día hábil (Lun-Vie)
-        let nextDay = new Date(nowMs);
-        nextDay.setDate(nextDay.getDate() + 1);
-        while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+        if (lm.workRoute !== false && !vacationMode) {
+            let nextDay = new Date(nowMs);
             nextDay.setDate(nextDay.getDate() + 1);
-        }
-        let nextDayKey = nextDay.toDateString();
-        if (p._cloudNextMorningKey !== nextDayKey) {
-            let depMins = prof ? prof.departMins : 355; // ~5:55 AM por defecto
-            nextDay.setHours(Math.floor(depMins / 60), depMins % 60, 0, 0);
-            let nextDepSec = Math.round((nextDay.getTime() - nowMs) / 1000);
-            if (nextDepSec > 600 && nextDepSec <= 345600) {
-                p._cloudNextMorningKey = nextDayKey;
-                saveData();
-                window.scheduleCloudPush(
-                    'tactical_next_morning_depart',
-                    'SISTEMA // SALIDA DETECTADA',
-                    'Hora habitual de salida. Ruta de Ida iniciará sola en 3 min si ya vas en moto.',
-                    nextDepSec,
-                    'sl-cp-morning_depart'
-                );
+            while (nextDay.getDay() === 0 || nextDay.getDay() === 6) {
+                nextDay.setDate(nextDay.getDate() + 1);
+            }
+            let nextDayKey = nextDay.toDateString();
+            if (p._cloudNextMorningKey !== nextDayKey) {
+                let depMins = prof ? prof.departMins : 355; // ~5:55 AM por defecto
+                nextDay.setHours(Math.floor(depMins / 60), depMins % 60, 0, 0);
+                let nextDepSec = Math.round((nextDay.getTime() - nowMs) / 1000);
+                if (nextDepSec > 600 && nextDepSec <= 345600) {
+                    p._cloudNextMorningKey = nextDayKey;
+                    saveData();
+                    window.scheduleCloudPush(
+                        'tactical_next_morning_depart',
+                        'SISTEMA // SALIDA DETECTADA',
+                        'Hora habitual de salida. Ruta de Ida iniciará sola en 3 min si ya vas en moto.',
+                        nextDepSec,
+                        'sl-cp-morning_depart'
+                    );
+                }
             }
         }
     }
@@ -3009,6 +3128,8 @@ function handleTacticalNotificationAction(action, data = {}, actionTs = Date.now
         document.getElementById('sl-auto-depart-modal')?.remove();
         p.noWorkDayStr = todayKey;
         saveData();
+        if (typeof renderLifeModulesUI === 'function') renderLifeModulesUI();
+        if (typeof renderRoutine === 'function') renderRoutine();
         syncDailyTacticalCheckpoints();
         systemNotify("Día sin turno laboral marcado. Avisos de trabajo silenciados hoy.", "info");
     } else if (action === 'arrived_now' || action === 'arrived_15_ago') {
@@ -3131,7 +3252,8 @@ function checkPendingAutoDeparture() {
     let pending = p._pendingAutoDepart;
     let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
 
-    if (pending.dayKey !== todayKey || p.noWorkDayStr === todayKey) {
+    let lm = (p.lifeModules && typeof p.lifeModules === 'object') ? p.lifeModules : { workRoute: true, university: true, vacationMode: false };
+    if (pending.dayKey !== todayKey || p.noWorkDayStr === todayKey || lm.workRoute === false || lm.vacationMode === true) {
         p._pendingAutoDepart = null;
         cancelMissionNativeReminders('auto_depart_confirm');
         saveData();
@@ -3286,8 +3408,13 @@ function evaluateSafeNetworkTransition() {
         return;
     }
 
+    let lm = (p.lifeModules && typeof p.lifeModules === 'object')
+        ? p.lifeModules
+        : { workRoute: true, university: true, vacationMode: false };
+    let workRouteEnabled = (lm.workRoute !== false) && (lm.vacationMode !== true);
+
     // Ventana 1 (5:30 AM - 6:35 AM, Lun-Vie): Apagaste/saliste del Wi-Fi de casa
-    if (dow >= 1 && dow <= 5 && p.noWorkDayStr !== todayKey && curMins >= 330 && curMins <= 395) {
+    if (workRouteEnabled && dow >= 1 && dow <= 5 && p.noWorkDayStr !== todayKey && curMins >= 330 && curMins <= 395) {
         let leftWifi = (prevType === 'wifi' && (curType === 'none' || curType === 'cellular')) ||
                        (prevActive === 'wifi' && curType === 'cellular') ||
                        (prevType === 'online' && curType === 'none');
