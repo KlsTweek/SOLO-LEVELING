@@ -971,16 +971,20 @@ function checkDaily(forcedDayStr = null) {
                         if (typeof systemNotify === "function") systemNotify("¡Contrato de Sangre cumplido al cierre del día! +250 G y +2 CM.", "gold");
                     }
                     if (typeof systemNotify === "function") systemNotify(`Racha Perfecta: ${p.perfectDays} días invicto.`, "gold");
-                } else if (p.streakShieldActive === p.lastLogin || p.vigilProtectedDay === p.lastLogin) {
+                    if (typeof triggerBeruPredation === "function") triggerBeruPredation('Día Perfecto');
+                } else if (p.streakShieldActive === p.lastLogin || p.vigilProtectedDay === p.lastLogin || p.ironDailySaveDay === p.lastLogin) {
                     let wasVigil = (p.vigilProtectedDay === p.lastLogin);
+                    let wasIronSave = (p.ironDailySaveDay === p.lastLogin);
                     p.streakShieldActive = null;
                     p.vigilProtectedDay = null;
                     p.contractActive = null;
                     recordStreakDay(p.lastLogin, 'protected');
                     if (typeof systemNotify === "function") {
-                        systemNotify(wasVigil
-                            ? "Pase de Desvelo completado: Tu Racha Perfecta fue resguardada tras tu regreso nocturno."
-                            : "Decreto de Soberanía consumido: Tu Racha Perfecta fue protegida anoche sin recibir daño.", "gold");
+                        systemNotify(wasIronSave
+                            ? "🛡️ Bastión de Iron: Tu primer fallo honesto fue absorbido ayer y tu Racha Perfecta se mantuvo intacta."
+                            : (wasVigil
+                                ? "Pase de Desvelo completado: Tu Racha Perfecta fue resguardada tras tu regreso nocturno."
+                                : "Decreto de Soberanía consumido: Tu Racha Perfecta fue protegida anoche sin recibir daño."), "gold");
                     }
                 } else {
                     recordStreakDay(p.lastLogin, 'missed');
@@ -1683,15 +1687,34 @@ function activateNightSleepMode() {
         if (minsNow >= Math.max(23 * 60, effectiveCurfewMins)) p.lateNightSevereDebt = true;
     }
 
+    let stowedShadows = [];
+    if (Array.isArray(p.equippedShadows) && p.equippedShadows.length > 0) {
+        let keptShadows = [];
+        p.equippedShadows.forEach(cid => {
+            if (cid === 'tank') {
+                keptShadows.push(cid);
+            } else {
+                if (p.shadowArmy && p.shadowArmy[cid]) p.shadowArmy[cid].active = false;
+                let cname = (typeof COMMANDERS_META !== "undefined" && COMMANDERS_META[cid]) ? COMMANDERS_META[cid].name : cid.toUpperCase();
+                stowedShadows.push(cname);
+            }
+        });
+        p.equippedShadows = keptShadows;
+    }
+
     saveData();
     if (typeof updateHUD === "function") updateHUD();
     if (typeof renderRoutine === "function") renderRoutine();
     if (typeof renderStatusRadarProfile === "function") renderStatusRadarProfile();
+    if (typeof renderShadowSanctuary === "function") renderShadowSanctuary();
 
     let debtWarning = p.sleepDebt
         ? " (Activaste Hibernación tras el toque de queda: el drenaje se congela ahora, pero mañana sufrirás Resaca por desvelo)."
         : " (Desangrado nocturno congelado aunque queden misiones pendientes. Tienes 10 min para apagar pantalla).";
-    systemNotify("MODO HIBERNACIÓN ACTIVADO: Signos vitales congelados hasta las 4:30 AM" + debtWarning, "purple");
+    let stowNote = stowedShadows.length > 0
+        ? ` Sombras guardadas para evitar drenaje de MP: ${stowedShadows.join(', ')}${p.equippedShadows && p.equippedShadows.includes('tank') ? ' (Tank permanece de guardia nocturna).' : '.'}`
+        : '';
+    systemNotify("MODO HIBERNACIÓN ACTIVADO: Signos vitales congelados hasta las 4:30 AM" + debtWarning + stowNote, "purple");
 }
 
 function wakeUpFromSleepMode(confirmed = false) {

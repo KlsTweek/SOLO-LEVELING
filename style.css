@@ -3279,6 +3279,38 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     text-transform: none;
 }
 
+.sl-eval-instant-honest-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.sl-eval-compact-btn {
+    width: 100%;
+    padding: 8px 6px !important;
+    font-size: 0.72em !important;
+    letter-spacing: 0.4px;
+    opacity: 0.92;
+}
+
+.sl-eval-subtle-btn {
+    width: 100%;
+    padding: 7px 8px !important;
+    font-size: 0.7em !important;
+    opacity: 0.78;
+    border-style: dashed !important;
+    border-color: rgba(125, 211, 252, 0.45) !important;
+    background: rgba(3, 12, 28, 0.55) !important;
+    color: #bae6fd !important;
+}
+
+.sl-eval-subtle-btn:hover,
+.sl-eval-subtle-btn:active {
+    opacity: 1;
+    border-color: #7dd3fc !important;
+}
+
 .sl-bitacora-opt-section {
     margin-top: 11px;
     padding-top: 9px;

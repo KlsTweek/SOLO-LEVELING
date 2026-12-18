@@ -205,6 +205,9 @@ function getEffectiveMissionSpCost(m) {
     let spCost = m.spCost || 10;
     if (!p) return spCost;
     let now = Date.now();
+    if (p.equippedShadows && p.equippedShadows.includes('igris')) {
+        return 0;
+    }
     let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
 
     let antMult = hasEq("eq_acc_metus") ? 1.5 : 1;
@@ -236,6 +239,18 @@ function getEffectiveMissionSpCost(m) {
     return spCost;
 }
 
+function getEffectiveMissionRequiredMins(m) {
+    if (!m) return 15;
+    let agiFactor = (p && p.stats) ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
+    let reqMins = Math.ceil((m.mins || 30) * agiFactor);
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    if (p && p.tuskHalfSubDay === currentDayStr && m.type === 'sub' && !isTelemetryMission(m)) {
+        reqMins = Math.max(1, Math.ceil(reqMins * 0.5));
+    }
+    return reqMins;
+}
+window.getEffectiveMissionRequiredMins = getEffectiveMissionRequiredMins;
+
 /* ==========================================================================
    2. RENDERIZAR TABLÓN DE RUTINA (CON CUARENTENA ABSOLUTA AL MORIR)
    ========================================================================== */
@@ -251,8 +266,7 @@ function getEffectiveMissionGoldReward(m) {
     if (p.starStreamNext && (m.gold || 0) > 0) {
         netGold = Math.floor((m.gold || 0) * 3 * igrisBuff);
     } else {
-        let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((40 + ((beruLvl - 1) * 4)) / 100)) : 1.0;
+        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? 1.50 : 1.0;
         let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.10 : 1.0;
         let taxRate = (p._arcGildedUntil && now < p._arcGildedUntil) ? 1.0 : (typeof GOLD_NERF !== 'undefined' ? GOLD_NERF : 0.20);
         netGold = Math.floor((m.gold || 0) * igrisBuff * beruGoldMult * wolfGoldMult * taxRate);
@@ -564,8 +578,7 @@ function renderRoutine() {
         let isHydration = (m.id === 'm_hydration');
         let isRotatableSub = ROTATABLE_SUB_IDS.includes(m.id);
 
-        let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
-        let reqMins = isTelemetry ? getTelemetryAverageMins(m.id, m.mins || 30) : Math.ceil((m.mins || 30) * agiFactor);
+        let reqMins = isTelemetry ? getTelemetryAverageMins(m.id, m.mins || 30) : getEffectiveMissionRequiredMins(m);
         let minsPassed = isActive ? Math.max(0, Math.floor((Date.now() - p.activeMissions[m.id]) / 60000)) : 0;
 
         let bracketText = '';
@@ -649,7 +662,7 @@ function renderRoutine() {
                             ? `<button class="btn" id="btn-hydration-glass" onclick="incrementHydrationGlass()">REGISTRAR VASO DE AGUA (${p.hydrationGlasses || 0}/8)</button>`
                             : (isActive
                                 ? `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassOledShield(true, '${m.id}', '${m.title.replace(/'/g, "\\'")}')">[ ESCUDO OLED: PONER EN BOLSILLO ]</button><button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassAudioTransitMode()">[ ENLACE RADIAL EN MOTO: ${p.classAudioTransitMode ? 'ACTIVO' : 'APAGADO'} ]</button>` : ''}${m.id === 'm_traffic_ida' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartArrivalHandoverModal()">[ RELEVO A TRABAJO / AJUSTAR HORA ]</button>` : ''}${m.id === 'm_work' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartWorkExitModal()">[ SALÍ DEL TRABAJO / AJUSTAR HORA ]</button>` : ''}<button class="btn btn-main" onclick="finishRoutineMission('${m.id}')">${isTelemetry ? 'FINALIZAR Y REGISTRAR TIEMPO REAL' : 'EVALUAR / SELLAR MISIÓN (' + minsPassed + '/' + reqMins + 'm)'}</button>`
-                                : `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openRetroactiveClassStartModal('${m.id}')">[ YA LA ESCUCHABA EN RUTA (AJUSTAR HORA) ]</button>` : ''}<button class="btn btn-main" style="margin-bottom:7px;" onclick="selectedRoutineMissionId=null; deployRoutineMission('${m.id}')">${isTelemetry ? 'INICIAR CRONÓMETRO REAL' : 'DESPLEGAR MISIÓN (' + reqMins + 'm)'}</button><button class="btn btn-blue" onclick="finishRoutineMission('${m.id}')">[ EVALUAR / SELLAR DIRECTO ]</button>`)))}
+                                : `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openRetroactiveClassStartModal('${m.id}')">[ YA LA ESCUCHABA EN RUTA (AJUSTAR HORA) ]</button>` : ''}<button class="btn btn-main" style="margin-bottom:7px;" onclick="selectedRoutineMissionId=null; deployRoutineMission('${m.id}')">${isTelemetry ? 'INICIAR CRONÓMETRO REAL' : 'DESPLEGAR MISIÓN (' + reqMins + 'm)'}</button><button class="btn sl-eval-subtle-btn" onclick="finishRoutineMission('${m.id}')">[ EVALUAR SIN CRONÓMETRO (RANGO S / C / FALLÉ) ]</button>`)))}
             </div>` : ''}
         </div>`;
     });
@@ -748,7 +761,7 @@ function updateActiveMissionTimersInPlace() {
         if (isTelemetryMission(m)) {
             nextTxt = `[${minsPassed}m]`;
         } else {
-            let reqMins = Math.ceil((m.mins || 30) * agiFactor);
+            let reqMins = getEffectiveMissionRequiredMins(m);
             nextTxt = `[${minsPassed}/${reqMins}m]`;
         }
         if (typeof setBracketCounterFlip === "function") {
@@ -1411,13 +1424,17 @@ function deployRoutineMission(id, skipRetroPrompt = false) {
     }
 
     if (m.type === 'main') {
-        let activeMainId = Object.keys(p.activeMissions).find(actId => {
+        let activeMainIds = Object.keys(p.activeMissions).filter(actId => {
             let actObj = todayList.find(x => x.id === actId);
             return actObj && actObj.type === 'main';
         });
-        if (activeMainId) {
-            let isTransitClassPair = (id.startsWith('sched_') && activeMainId === 'm_traffic_vuelta') ||
-                                     (id === 'm_traffic_vuelta' && activeMainId.startsWith('sched_'));
+        let tuskActive = !!(p.equippedShadows && p.equippedShadows.includes('tusk'));
+        let maxParallelMain = tuskActive ? 2 : 1;
+
+        if (activeMainIds.length >= maxParallelMain) {
+            let activeMainId = activeMainIds[0];
+            let isTransitClassPair = (id.startsWith('sched_') && activeMainIds.includes('m_traffic_vuelta')) ||
+                                     (id === 'm_traffic_vuelta' && activeMainIds.some(a => a.startsWith('sched_')));
             if (isTransitClassPair) {
                 p.classAudioTransitMode = true;
                 systemNotify("[ENLACE RADIAL ACADÉMICO]: Ruta de Vuelta y Clase enlazadas en paralelo (0 castigo por deserción mientras conduces).", "gold");
@@ -1434,6 +1451,8 @@ function deployRoutineMission(id, skipRetroPrompt = false) {
                 systemNotify(`Ubicación Física Ocupada: Ya estás ejecutando [${activeMainObj ? activeMainObj.title : activeMainId}]. Séllala antes de iniciar otra principal.`, "danger");
                 return;
             }
+        } else if (activeMainIds.length > 0 && tuskActive) {
+            systemNotify(`🔥 [GRAVEDAD CERO DE TUSK]: 2ª misión principal desplegada en paralelo (${activeMainIds.length + 1}/2).`, "gold");
         }
     }
 
@@ -1489,8 +1508,7 @@ function deployRoutineMission(id, skipRetroPrompt = false) {
         let avgM = getTelemetryAverageMins(m.id, m.mins || 30);
         systemNotify(`Cronómetro de Telemetría iniciado: [${m.title}]. Sella cuando termines en la vida real (Promedio: ${avgM} min).`, "info");
     } else {
-        let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
-        systemNotify(`Misión iniciada: [${m.title}]. Meta: ${Math.ceil((m.mins || 30) * agiFactor)} min.`, "info");
+        systemNotify(`Misión iniciada: [${m.title}]. Meta: ${getEffectiveMissionRequiredMins(m)} min.`, "info");
     }
 }
 
@@ -1509,12 +1527,11 @@ function finishRoutineMission(id) {
     if (p.failedTodayDay === currentDayStr && Array.isArray(p.failedToday) && p.failedToday.includes(id)) return;
 
     let isTelemetry = isTelemetryMission(m);
-    let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
     let wasDeployed = !!(p.activeMissions && p.activeMissions[id]);
 
     // Caso 1: Intentó sellar sin haber iniciado el cronómetro (0 HP perdido -> Ojo de Kandiaru con 3 opciones)
     if (!wasDeployed) {
-        let reqM = isTelemetry ? getTelemetryAverageMins(m.id, m.mins || 30) : Math.ceil((m.mins || 30) * agiFactor);
+        let reqM = isTelemetry ? getTelemetryAverageMins(m.id, m.mins || 30) : getEffectiveMissionRequiredMins(m);
         openSealModal({
             type: 'routine',
             id: m.id,
@@ -1606,7 +1623,8 @@ function finishRoutineMission(id) {
     }
 
     let hasAmbrosia = !!(p.ambrosiaHalfTimeUses && p.ambrosiaHalfTimeUses > 0);
-    let requiredMins = (m.mins || 30) * (hasAmbrosia ? 0.50 : agiFactor);
+    let baseReqMins = getEffectiveMissionRequiredMins(m);
+    let requiredMins = hasAmbrosia ? Math.max(1, baseReqMins * 0.50) : baseReqMins;
     let beruBypass = (p.beruSpeedUntil && now < p.beruSpeedUntil) || (p._arcOverdriveUntil && now < p._arcOverdriveUntil);
 
     // Caso 2: Intentó sellar antes de cumplir el cronómetro (0 HP perdido -> Ojo de Kandiaru con 3 opciones)

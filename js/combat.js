@@ -11,10 +11,10 @@ const COMMANDERS_META = {
         accent: '#ff2a55',
         mpDrain: 62,
         activeCost: 240,
-        activeName: 'Tajo Carmesí del Monarca',
+        activeName: 'Tajo del Caballero',
         reqText: 'Niv. 40 (Cambio de Clase)',
-        passiveDesc: 'Otorga +4% EXP y +4% Oro por cada nivel de Igris, suma +20% de probabilidad de Crítico al sellar en Rango S y en Choques de Jefe ejecuta estocadas automáticas cada turno.',
-        activeDesc: 'En el Sello: Parte el núcleo con Crítico Perfecto garantizado. En Pomodoro / Rutina: Activa Concentración del Caballero (+50% EXP en tu bloque actual de estudio, -20 Fatiga y cobro diario de Oro del gremio).'
+        passiveDesc: 'El Caballero del Enfoque: +20% EXP en sesiones de Focus y Academia, doble ganancia de MP en Cámara de Focus, las misiones de rutina NO cobran Fatiga (SP) al desplegarlas y ejecuta tajos automáticos en Choques de Jefe.',
+        activeDesc: 'Tajo del Caballero: Si tienes una misión fija activa (no telemetría), reduce un 25% su tiempo requerido y activa Asalto del Caballero (60 min): +50% EXP al sellar tu próxima misión o sesión de Focus sin salirte de la app.'
     },
     tank: {
         id: 'tank',
@@ -39,10 +39,10 @@ const COMMANDERS_META = {
         accent: '#38bdf8',
         mpDrain: 300,
         activeCost: 270,
-        activeName: 'Grito de Provocación Total',
+        activeName: 'Grito de Provocación',
         reqText: 'Niv. 52 o STR 4.00',
-        passiveDesc: 'Absorbe el 80% de todo daño en Mazmorras y bloquea el primer [FALLÉ HOY] diario con 0 HP perdido. Cada vez que bloquea un ataque de Jefe por ti, su escudo suelta chispas doradas (+15 G).',
-        activeDesc: 'Golpea su escudo forzando una Fisura Rango A con TRIPLE botín de Oro, descarga -35 de FATIGA y te vuelve 100% inmune a perder vida durante 20 minutos.'
+        passiveDesc: 'El Bastión contra Días Malos: Absorbe el 80% del daño en Mazmorras y absorbe el 100% de tu primer [FALLÉ HOY] diario (0 HP perdido y mantiene intacta tu racha ese día, 1 uso diario).',
+        activeDesc: 'Grito de Provocación: Descarga -35 de FATIGA, otorga 20 min de inmunidad total al daño e invoca de inmediato una Micro-Misión Relámpago de 3 minutos (física o de orden) con TRIPLE Oro.'
     },
     tusk: {
         id: 'tusk',
@@ -55,8 +55,8 @@ const COMMANDERS_META = {
         activeCost: 600,
         activeName: 'Himno del Dragón de Fuego',
         reqText: 'Niv. 72 o Orbe de Avaricia',
-        passiveDesc: 'Magia de Gravedad Cero: Reduce un 35% la FATIGA que generan todas las misiones, ralentiza 30% la aguja del Corte y acelera 20% los relojes de mazmorra.',
-        activeDesc: 'En Mazmorra: Incinera al instante toda la fase o al Jefe actual. Fuera de Mazmorra: Incinera tus misiones secundarias domésticas de hoy entregándote su EXP y Oro sin alterar tus cronómetros de telemetría.'
+        passiveDesc: 'Gravedad Cero: Reduce un 35% la FATIGA de todas las misiones, acelera 20% los relojes de mazmorra y permite desplegar hasta 2 misiones principales en paralelo sin bloqueo físico.',
+        activeDesc: 'Himno del Dragón de Fuego: En Mazmorra incinera al instante la fase actual. Fuera de Mazmorra reduce a la mitad (50%) el tiempo requerido de todas tus misiones domésticas/secundarias de hoy manteniendo 100% EXP y Oro (o entrega +150 XP y +65 G si ya están completas).'
     },
     beru: {
         id: 'beru',
@@ -67,10 +67,10 @@ const COMMANDERS_META = {
         accent: '#00ffcc',
         mpDrain: 380,
         activeCost: 720,
-        activeName: 'Velocidad del Rey ("¡Mi Rey!")',
+        activeName: 'Velocidad del Rey — ¡Mi Rey!',
         reqText: 'Isla de Jeju o Niv. 90',
-        passiveDesc: 'En campo te cura +3 HP y baja -3 de FATIGA cada minuto. Al derrotar cualquier Mazmorra o Jefe Pomodoro devora su núcleo (+0.05 atributo y prob. de +1 Cristal de Maná extra).',
-        activeDesc: 'Desata el Modo Berserker: Cura +60 HP, limpia tu FATIGA a 0, aumenta +40% todo el Oro ganado por 1 hora y extiende +5 min tu descanso Pomodoro.'
+        passiveDesc: 'El Multiplicador de Maestría: Regenera +3 HP y -3 FATIGA/min en campo. Al completar un Día Perfecto o derrotar una Mazmorra / Jefe Pomodoro devora el núcleo otorgando +1 Punto de Atributo Libre (máx. 2/día) y prob. de +1 CM.',
+        activeDesc: 'Velocidad del Rey — ¡Mi Rey!: Cura +60 HP, limpia tu FATIGA a 0, activa +50% EXP y +50% Oro por 60 min y añade +5 min a tu receso Pomodoro actual.'
     }
 };
 
@@ -225,13 +225,10 @@ function getCommanderDynamicText(cmdId) {
     let bonus = lvl - 1;
 
     if (cmdId === 'igris') {
-        let expGoldPct = 4 * lvl;
         let clashDmg = 18 + (lvl * 4);
-        let nextGold = getIgrisNextGoldReward();
-        let goldLabel = nextGold > 0 ? `+${nextGold} G limpios hoy (Escala: 75/40/25/0 G)` : `0 G (Límite diario alcanzado)`;
         return {
-            passive: `Otorga <b style="color:#7dd3fc;">+${expGoldPct}% EXP y +${expGoldPct}% Oro</b> (Niv.${lvl}), suma <b style="color:#7dd3fc;">+15% prob. de Crítico</b> al sellar en Rango S y en Choques de Jefe lanza tajos automáticos de <b style="color:#7dd3fc;">-${clashDmg} HP</b>.`,
-            active: `En Evaluación: Garantiza Sello Crítico Perfecto en Rango S. Fuera de Evaluación: Activa Concentración del Caballero (<b style="color:#e0f2fe;">-20 Fatiga, +${45 + (bonus * 12)} XP</b> y <b style="color:#e0f2fe;">${goldLabel}</b> sin alterar tus tiempos reales).`
+            passive: `Otorga <b style="color:#7dd3fc;">+20% EXP</b> en sesiones de Focus/Academia, <b style="color:#7dd3fc;">doble MP</b> en Cámara de Focus, tus misiones de rutina cuestan <b style="color:#7dd3fc;">0 Fatiga (SP)</b> al desplegarlas y en Choques de Jefe lanza tajos automáticos de <b style="color:#7dd3fc;">-${clashDmg} HP</b>.`,
+            active: `Tajo del Caballero: Reduce <b style="color:#e0f2fe;">-25% el tiempo</b> de tu misión fija activa (no telemetría) y activa <b style="color:#e0f2fe;">+50% EXP</b> por 60 min al sellar tu próxima misión o Focus sin salirte de la app.`
         };
     }
     if (cmdId === 'tank') {
@@ -247,8 +244,8 @@ function getCommanderDynamicText(cmdId) {
         let immMins = 20 + (bonus * 4);
         let fatRelief = Math.min(100, 35 + (bonus * 4));
         return {
-            passive: `Absorbe el <b style="color:#7dd3fc;">80% de todo daño</b> en Mazmorras y bloquea tu <b style="color:#7dd3fc;">primer fallo diario (0 HP)</b>. Cada vez que bloquea un golpe de Jefe por ti, suelta chispas de maná (<b style="color:#7dd3fc;">+15 G</b>).`,
-            active: `Golpea su escudo forzando una Fisura Rango A con <b style="color:#e0f2fe;">TRIPLE botín</b>, descarga <b style="color:#e0f2fe;">-${fatRelief} de FATIGA</b> y te vuelve 100% inmune al daño por <b style="color:#e0f2fe;">${immMins} min</b>.`
+            passive: `Absorbe el <b style="color:#7dd3fc;">80% del daño</b> en Mazmorras y absorbe el <b style="color:#7dd3fc;">100% de tu primer [FALLÉ HOY] diario</b> (<b style="color:#7dd3fc;">0 HP</b> perdido y racha intacta, 1 uso/día).`,
+            active: `Descarga <b style="color:#e0f2fe;">-${fatRelief} de FATIGA</b>, da <b style="color:#e0f2fe;">${immMins} min de inmunidad al daño</b> e invoca de inmediato una Micro-Misión Relámpago de 3 min (física o de orden) con <b style="color:#e0f2fe;">TRIPLE Oro</b>.`
         };
     }
     if (cmdId === 'tusk') {
@@ -256,17 +253,16 @@ function getCommanderDynamicText(cmdId) {
         let fbXp = 150 + (bonus * 30);
         let fbGold = 65 + (bonus * 15);
         return {
-            passive: `Magia de Gravedad Cero: Reduce un <b style="color:#7dd3fc;">${spDisc}% la FATIGA</b> de todas tus misiones, otorga <b style="color:#7dd3fc;">+15% EXP en Rango S</b> y acelera 20% los relojes de mazmorra (Niv.${lvl}).`,
-            active: `En Mazmorra: Incinera toda la fase actual al instante. En Rutina: Incinera tus misiones secundarias domésticas entregando su EXP/Oro sin tocar la telemetría (o condensa <b style="color:#e0f2fe;">+${fbXp} XP y +${fbGold} G</b>).`
+            passive: `Gravedad Cero: Reduce <b style="color:#7dd3fc;">${spDisc}% la FATIGA</b> de todas las misiones, acelera <b style="color:#7dd3fc;">20% las mazmorras</b> y permite desplegar hasta <b style="color:#7dd3fc;">2 misiones principales en paralelo</b>.`,
+            active: `En Mazmorra: Incinera la fase actual. Fuera de Mazmorra: Reduce <b style="color:#e0f2fe;">50% el tiempo</b> de todas tus misiones domésticas/secundarias de hoy manteniendo 100% EXP y Oro (o entrega <b style="color:#e0f2fe;">+${fbXp} XP y +${fbGold} G</b> si ya están completas).`
         };
     }
     if (cmdId === 'beru') {
-        let statGain = (0.05 + (bonus * 0.01)).toFixed(2);
-        let gBoost = 40 + (bonus * 4);
         let aHeal = 60 + (bonus * 10);
+        let cmPct = Math.min(75, 35 + (bonus * 5));
         return {
-            passive: `En campo te cura <b style="color:#7dd3fc;">+3 HP</b> y reduce <b style="color:#7dd3fc;">-3 de FATIGA</b> cada minuto. Al derrotar cualquier Mazmorra o Jefe Pomodoro devora su núcleo (<b style="color:#7dd3fc;">+${statGain} atributo permanente</b>).`,
-            active: `Desata el Modo Berserker (60m): Cura <b style="color:#e0f2fe;">+${aHeal} HP</b>, limpia tu <b style="color:#e0f2fe;">FATIGA a 0</b>, aumenta <b style="color:#e0f2fe;">+${gBoost}% todo el Oro</b> y extiende +5 min tu descanso Pomodoro actual.`
+            passive: `Regenera <b style="color:#7dd3fc;">+3 HP y -3 FATIGA/min</b> en campo. Al completar un Día Perfecto o derrotar Mazmorra/Jefe Pomodoro otorga <b style="color:#7dd3fc;">+1 Punto de Atributo Libre</b> (máx. 2/día) y <b style="color:#7dd3fc;">${cmPct}% prob. de +1 CM</b>.`,
+            active: `Velocidad del Rey (60m): Cura <b style="color:#e0f2fe;">+${aHeal} HP</b>, limpia tu <b style="color:#e0f2fe;">FATIGA a 0</b>, activa <b style="color:#e0f2fe;">+50% EXP y +50% Oro</b> y añade +5 min al receso Pomodoro actual.`
         };
     }
     return { passive: COMMANDERS_META[cmdId].passiveDesc, active: COMMANDERS_META[cmdId].activeDesc };
@@ -337,7 +333,8 @@ function isIronBlockingFailureToday() {
     let ironActive = (p.equippedShadows && p.equippedShadows.includes('iron')) ||
                      (p.shadowArmy && p.shadowArmy.iron && p.shadowArmy.iron.active);
     let ironImmune = !!(p.ironImmunityUntil && Date.now() < p.ironImmunityUntil);
-    return (ironActive && p.ironFailBlockDay !== currentDayStr) || ironImmune;
+    let usedToday = (p.ironDailySaveDay === currentDayStr || p.ironFailBlockDay === currentDayStr);
+    return (ironActive && !usedToday) || ironImmune;
 }
 
 function getOptionalBitacoraPresets(reward) {
@@ -458,6 +455,11 @@ function populateMissionEvaluationModal() {
     // Cálculo de vista previa de recompensas Rango S
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
     let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
+    let isFocusOrAcademy = (pendingReward.type === 'study' || (pendingReward.id && pendingReward.id.startsWith('sched_')));
+    let igrisFocusXpMult = (igrisActive && isFocusOrAcademy) ? 1.20 : 1.0;
+    let igrisAssaultMult = (p.igrisAssaultUntil && now < p.igrisAssaultUntil && (pendingReward.type === 'routine' || pendingReward.type === 'study')) ? 1.50 : 1.0;
+    let beruXpMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? 1.50 : 1.0;
+
     let rankSXpMult = 1.0;
     if (hasEq("eq_w_kamish")) rankSXpMult *= 1.15;
     if (p.equippedShadows && p.equippedShadows.includes('tusk')) rankSXpMult *= 1.15;
@@ -473,14 +475,13 @@ function populateMissionEvaluationModal() {
     let wolfStudyXpMult = (pendingReward.type === 'study' && hasWolfTitle) ? 1.05 : 1.0;
 
     let streakMult = (typeof getStreakXpMultiplier === "function") ? getStreakXpMultiplier() : 1.0;
-    let previewXP = Math.floor((pendingReward.xp || 0) * igrisBuff * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult * streakMult);
+    let previewXP = Math.floor((pendingReward.xp || 0) * igrisBuff * igrisFocusXpMult * igrisAssaultMult * beruXpMult * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult * streakMult);
 
     let previewGold = 0;
     if ((p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) && (pendingReward.gold || 0) > 0) {
         previewGold = Math.floor((pendingReward.gold || 0) * 3 * igrisBuff) + 90;
     } else {
-        let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((35 + ((beruLvl - 1) * 3)) / 100)) : 1.0;
+        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? 1.50 : 1.0;
         let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.15 : 1.0;
         let taxRate = (p._arcGildedUntil && now < p._arcGildedUntil) ? 1.0 : GOLD_NERF;
         previewGold = Math.floor((pendingReward.gold || 0) * igrisBuff * beruGoldMult * wolfGoldMult * taxRate);
@@ -493,6 +494,7 @@ function populateMissionEvaluationModal() {
     if (pendingReward.type === 'routine' && hasEq("eq_acc_silver")) previewGold += 25;
 
     let previewMP = (pendingReward.type === 'study') ? ((pendingReward.mins === 25) ? 110 : 35) : 25;
+    if (pendingReward.type === 'study' && igrisActive) previewMP *= 2;
     if (pendingReward.type === 'study' && hasWolfTitle) previewMP = Math.floor(previewMP * 1.40);
     if (hasEq("eq_w_scythe")) previewMP += 250;
     if (pendingReward.type === 'study' && hasEq("eq_acc_copper")) previewMP += 120;
@@ -547,11 +549,15 @@ function populateMissionEvaluationModal() {
     let modeInstantEl = document.getElementById('eval-mode-instant');
     let modeKandiaruEl = document.getElementById('eval-mode-kandiaru');
     let readyBannerEl = document.getElementById('eval-ready-banner');
+    let instantHonestRowEl = document.getElementById('eval-instant-honest-row');
     let kandiaruSubEl = document.getElementById('eval-kandiaru-sub');
     let startTimerBtn = document.getElementById('btn-eval-start-timer');
 
     if (modeInstantEl) modeInstantEl.style.display = isInstantMode ? 'block' : 'none';
     if (modeKandiaruEl) modeKandiaruEl.style.display = isInstantMode ? 'none' : 'block';
+    if (instantHonestRowEl) {
+        instantHonestRowEl.style.display = (isInstantMode && pendingReward.type === 'routine') ? 'grid' : 'none';
+    }
 
     if (isInstantMode && readyBannerEl) {
         if (pendingReward.type === 'routine' && isTelem) {
@@ -829,13 +835,15 @@ function executeSealFailToday() {
     let ironActive = (p.equippedShadows && p.equippedShadows.includes('iron')) ||
                      (p.shadowArmy && p.shadowArmy.iron && p.shadowArmy.iron.active);
     let ironImmune = !!(p.ironImmunityUntil && now < p.ironImmunityUntil);
+    let ironUsedToday = (p.ironDailySaveDay === currentDayStr || p.ironFailBlockDay === currentDayStr);
 
-    if ((ironActive && p.ironFailBlockDay !== currentDayStr) || ironImmune) {
-        if (ironActive && p.ironFailBlockDay !== currentDayStr) {
+    if ((ironActive && !ironUsedToday) || ironImmune) {
+        if (ironActive && !ironUsedToday) {
+            p.ironDailySaveDay = currentDayStr;
             p.ironFailBlockDay = currentDayStr;
         }
         if (typeof playSystemSound === "function") playSystemSound('info');
-        systemNotify(`🛡️ [BASTIÓN DE IRON]: Declaraste fallo honesto en [${mTitle}]. Iron bloqueó tu primer fallo del día (0 HP perdido, 0 XP, 0 G).`, "info");
+        systemNotify(`🛡️ [BASTIÓN DE IRON]: Declaraste fallo honesto en [${mTitle}]. Iron absorbió el 100% del primer fallo de hoy (0 HP perdido y tu Racha Perfecta sigue intacta).`, "info");
     } else {
         let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
         let dmg = 8;
@@ -924,6 +932,11 @@ function executeSealSuccess(forcedCrit = false) {
 
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
     let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
+    let isFocusOrAcademy = (pendingReward.type === 'study' || (pendingReward.id && pendingReward.id.startsWith('sched_')));
+    let igrisFocusXpMult = (igrisActive && isFocusOrAcademy) ? 1.20 : 1.0;
+    let igrisAssaultApplied = !!(p.igrisAssaultUntil && now < p.igrisAssaultUntil && (pendingReward.type === 'routine' || pendingReward.type === 'study'));
+    let igrisAssaultMult = igrisAssaultApplied ? 1.50 : 1.0;
+    let beruXpMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? 1.50 : 1.0;
     let critMult = isCrit ? 1.15 : 1.0;
 
     // Bono de +15% EXP en Rango S (Ira de Kamish, Tusk o ítems reasignados)
@@ -947,14 +960,17 @@ function executeSealSuccess(forcedCrit = false) {
         systemNotify("Frenesí de Sangre de Demonio Noble: +25 HP y +200 MP absorbidos.", "danger");
     }
 
-    let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((40 + ((beruLvl - 1) * 4)) / 100)) : 1.0;
+    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? 1.50 : 1.0;
     let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.15 : 1.0;
     let copperFocusMult = (pendingReward.type === 'study' && hasEq("eq_acc_copper")) ? 1.25 : 1.0;
     let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
     let wolfStudyXpMult = (pendingReward.type === 'study' && hasWolfTitle) ? 1.05 : 1.0;
 
-    let finalXP = Math.floor((pendingReward.xp || 0) * igrisBuff * critMult * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult);
+    let finalXP = Math.floor((pendingReward.xp || 0) * igrisBuff * igrisFocusXpMult * igrisAssaultMult * beruXpMult * critMult * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult);
+    if (igrisAssaultApplied) {
+        p.igrisAssaultUntil = null;
+        systemNotify("⚔️ [TAJO DEL CABALLERO]: Asalto de Igris consumido (+50% EXP aplicado al sello).", "purple");
+    }
     let finalGold = 0;
 
     if ((p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) && (pendingReward.gold || 0) > 0) {
@@ -1010,6 +1026,7 @@ function executeSealSuccess(forcedCrit = false) {
     p.gold += finalGold;
 
     let mpGain = (pendingReward.type === 'study') ? ((pendingReward.mins === 25) ? 110 : 35) : 25;
+    if (pendingReward.type === 'study' && igrisActive) mpGain *= 2;
     if (pendingReward.type === 'study' && hasWolfTitle) mpGain = Math.floor(mpGain * 1.40);
     if (isCrit) mpGain += 15;
     if (hasEq("eq_w_scythe")) { mpGain += 250; p.hp = Math.max(p.hp, Math.min(maxHP, p.hp + 25)); }
@@ -1248,20 +1265,42 @@ function executeSealSuccess(forcedCrit = false) {
     saveData();
 }
 
-function triggerBeruPredation() {
-    if (!p.equippedShadows || !p.equippedShadows.includes('beru')) return;
+function triggerBeruPredation(sourceLabel = '') {
+    if (!p || !p.equippedShadows || !p.equippedShadows.includes('beru')) return;
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
     let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-    let statGain = +(0.05 + ((beruLvl - 1) * 0.01)).toFixed(2);
     let hpGain = 15 + ((beruLvl - 1) * 4);
 
-    const keys = ['str', 'int', 'agi'];
-    const labels = { str: 'STR', int: 'INT', agi: 'AGI' };
-    let pick = keys[Math.floor(Math.random() * keys.length)];
-    p.stats[pick] = +(p.stats[pick] + statGain).toFixed(2);
-
     let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
-    p.hp = Math.min(maxHP, p.hp + hpGain);
-    systemNotify(`¡DEPREDACIÓN DE BERU (Niv.${beruLvl})! Devoró el núcleo enemigo: +${statGain} ${labels[pick]} permanente y +${hpGain} HP.`, "purple");
+    p.hp = Math.min(maxHP, +(p.hp + hpGain).toFixed(1));
+
+    if (p.beruPredationDay !== currentDayStr) {
+        p.beruPredationDay = currentDayStr;
+        p.beruPredationCount = 0;
+    }
+
+    let grantedStatPt = false;
+    let grantedCm = false;
+    if ((p.beruPredationCount || 0) < 2) {
+        p.beruPredationCount = (p.beruPredationCount || 0) + 1;
+        if (typeof ensureStatPoints === "function") ensureStatPoints();
+        p.statPoints = Math.floor(p.statPoints || 0) + 1;
+        grantedStatPt = true;
+
+        let cmChance = Math.min(0.75, 0.35 + ((beruLvl - 1) * 0.05));
+        if (Math.random() < cmChance) {
+            p.crystals = (p.crystals || 0) + 1;
+            grantedCm = true;
+        }
+    }
+
+    if (typeof renderStatusRadarProfile === "function") renderStatusRadarProfile();
+    let srcTag = sourceLabel ? ` [${sourceLabel}]` : '';
+    if (grantedStatPt) {
+        systemNotify(`🐜 ¡DEPREDACIÓN DE BERU (Niv.${beruLvl})${srcTag}! Devoró el núcleo: +1 Punto de Atributo Libre (${p.beruPredationCount}/2 hoy)${grantedCm ? ' y +1 CM' : ''} (+${hpGain} HP).`, "purple");
+    } else {
+        systemNotify(`🐜 ¡DEPREDACIÓN DE BERU (Niv.${beruLvl})${srcTag}! Límite diario de atributos alcanzado (2/2 hoy), regeneró +${hpGain} HP.`, "purple");
+    }
 }
 
 function attemptShadowExtraction(rank) {
@@ -2536,23 +2575,29 @@ function castCommanderActive(cmdId) {
     consumeMPFast(cost, () => {
         playCommanderUltCinematic(cmdId, () => {
             if (cmdId === 'igris') {
-                if (p.igrisGoldDay !== currentDayStr) {
-                    p.igrisGoldDay = currentDayStr;
-                    p.igrisGoldUses = 0;
+                let reducedTitle = null;
+                let reducedMins = 0;
+                if (p.activeMissions && typeof getTodayMissions === 'function') {
+                    let todayList = getTodayMissions();
+                    let fixedId = Object.keys(p.activeMissions).find(mid => {
+                        let mObj = todayList.find(x => x.id === mid);
+                        return mObj && (typeof isTelemetryMission !== 'function' || !isTelemetryMission(mObj));
+                    });
+                    if (fixedId) {
+                        let mObj = todayList.find(x => x.id === fixedId);
+                        let reqM = (typeof getEffectiveMissionRequiredMins === 'function') ? getEffectiveMissionRequiredMins(mObj) : (mObj.mins || 15);
+                        reducedMins = Math.max(1, Math.round(reqM * 0.25));
+                        p.activeMissions[fixedId] -= (reducedMins * 60000);
+                        reducedTitle = mObj.title;
+                        if (typeof updateActiveMissionTimersInPlace === 'function') updateActiveMissionTimersInPlace();
+                        if (typeof renderRoutine === 'function') renderRoutine();
+                    }
                 }
-                let goldReward = getIgrisNextGoldReward();
-                p.igrisGoldUses = (p.igrisGoldUses || 0) + 1;
-                p.gold += goldReward;
-
-                let xpGain = 45 + (bonus * 12);
-                p.xp += xpGain;
-                if (typeof animateSPChange === "function") animateSPChange(20);
-                else p.sp = Math.min(100, p.sp + 20);
-
-                let goldMsg = goldReward > 0
-                    ? `+${goldReward} G del gremio (${p.igrisGoldUses}/3 hoy)`
-                    : `0 G (Límite diario 3/3 alcanzado)`;
-                systemNotify(`⚔️ ¡CONCENTRACIÓN DEL CABALLERO (Niv.${lvl})! +${xpGain} XP, -20 Fatiga y ${goldMsg} (Tiempos reales intactos).`, "purple");
+                p.igrisAssaultUntil = Date.now() + (60 * 60000);
+                let cutMsg = reducedTitle
+                    ? `Tiempo de [${reducedTitle}] reducido -25% (-${reducedMins}m) y `
+                    : '';
+                systemNotify(`⚔️ ¡TAJO DEL CABALLERO (Niv.${lvl})! ${cutMsg}Asalto activo por 60 min (+50% EXP al sellar tu próxima misión o Focus sin salirte de la app).`, "purple");
                } else if (cmdId === 'tank') {
                 let shieldAdd = 80 + (bonus * 15);
                 let spAdd = Math.min(100, 30 + (bonus * 4));
@@ -2568,42 +2613,29 @@ function castCommanderActive(cmdId) {
                 p.ironImmunityUntil = Date.now() + (immMins * 60000);
                 if (typeof animateSPChange === "function") animateSPChange(spAdd);
                 else p.sp = Math.min(100, p.sp + spAdd);
-                systemNotify(`🛡️ ¡GRITO DE PROVOCACIÓN (Niv.${lvl})! -${spAdd} Fatiga, Inmunidad total por ${immMins} min y Fisura Rango A con TRIPLE botín.`, "gold");
+                systemNotify(`🛡️ ¡GRITO DE PROVOCACIÓN (Niv.${lvl})! -${spAdd} Fatiga, Inmunidad total al daño por ${immMins} min y Micro-Misión Relámpago de 3 min con TRIPLE Oro.`, "gold");
                 if (typeof checkFissureSpawn === "function") checkFissureSpawn(true);
             } else if (cmdId === 'tusk') {
-let hasOrb = (typeof hasEquippedItem === 'function') && hasEquippedItem('eq_w_kargalgan');
                 if (typeof activeDungeon !== 'undefined' && activeDungeon) {
                     systemNotify("🔥 ¡HIMNO DEL DRAGÓN DE FUEGO! Tusk incineró toda la fase de la mazmorra.", "gold");
                     if (typeof advancePhase === "function") advancePhase();
                 } else {
                     let mList = typeof getTodayMissions === 'function' ? getTodayMissions() : [];
-                    let subs = mList.filter(x => x.type === 'sub');
-                    let clearedCount = 0;
-                    subs.forEach(m => {
-                        if (!p.completedToday.includes(m.id)) {
-                            p.completedToday.push(m.id);
-                            p.xp += hasOrb ? m.xp * 2 : m.xp;
-                            p.gold += Math.floor(m.gold * GOLD_NERF);
-                            p.totalMissions = (p.totalMissions || 0) + 1;
-                            if (m.stat && p.stats && p.stats[m.stat] !== undefined) {
-                                p.stats[m.stat] = +(p.stats[m.stat] + 0.05).toFixed(2);
-                            }
-                            clearedCount++;
-                        }
-                    });
-                    if (clearedCount === 0) {
+                    let pendingSubs = mList.filter(x => x.type === 'sub' && !p.completedToday.includes(x.id));
+                    if (pendingSubs.length > 0 && p.tuskHalfSubDay !== currentDayStr) {
+                        p.tuskHalfSubDay = currentDayStr;
+                        systemNotify(`🔥 ¡HIMNO DEL DRAGÓN DE FUEGO (Niv.${lvl})! Tiempo requerido reducido a la mitad (50%) en tus ${pendingSubs.length} misiones domésticas/secundarias de hoy manteniendo 100% EXP y Oro.`, "gold");
+                    } else {
                         let fbXp = 150 + (bonus * 30);
                         let fbGold = 65 + (bonus * 15);
-                        p.xp += fbXp;
+                        if (typeof grantPlayerXP === "function") grantPlayerXP(fbXp);
+                        else p.xp += fbXp;
                         p.gold += fbGold;
-                        systemNotify(`🔥 ¡HIMNO DE KARGALGAN (Niv.${lvl})! Tusk condensó +${fbXp} XP y +${fbGold} G.`, "gold");
-                    } else {
-                        systemNotify(`🔥 ¡HIMNO DE KARGALGAN! ${clearedCount} misiones secundarias selladas sin tocar tus cronómetros de telemetría.`, "gold");
+                        systemNotify(`🔥 ¡HIMNO DEL DRAGÓN DE FUEGO (Niv.${lvl})! Misiones secundarias ya listas: Tusk condensó +${fbXp} XP y +${fbGold} G.`, "gold");
                     }
                     if (typeof renderRoutine === "function") renderRoutine();
                 }
             } else if (cmdId === 'beru') {
-                let gBoost = 40 + (bonus * 4);
                 let hHeal = 60 + (bonus * 10);
                 p.beruSpeedUntil = Date.now() + (60 * 60000);
                 let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
@@ -2618,7 +2650,7 @@ let hasOrb = (typeof hasEquippedItem === 'function') && hasEquippedItem('eq_w_ka
                     });
                     if (typeof renderBosses === "function") renderBosses();
                 }
-                systemNotify(`🐜 ¡MODO BERSERKER (Niv.${lvl})! +${hHeal} HP, FATIGA en 0, +${gBoost}% Oro por 1h y +5m en tu receso Pomodoro actual.`, "purple");
+                systemNotify(`🐜 ¡VELOCIDAD DEL REY — ¡MI REY! (Niv.${lvl})! +${hHeal} HP, FATIGA en 0, +50% EXP y +50% Oro por 60m y +5m en tu receso Pomodoro actual.`, "purple");
             }
             saveData();
             if (typeof updateHUD === "function") updateHUD();
