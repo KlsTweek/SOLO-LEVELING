@@ -1484,6 +1484,7 @@ function updateHUD() {
 
     safeSetText('prof-streak', `${p.perfectDays} Días`);
     safeSetText('prof-missions', p.totalMissions || 0);
+    safeSetText('profile-version', typeof VERSION !== 'undefined' ? VERSION : '---');
 
     let sysBarEl = document.querySelector('.sys-log');
     if (sysBarEl && !document.getElementById('btn-notif-log')) {

@@ -998,6 +998,29 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
 .stat-val-main { color:var(--text-main); font-weight:bold; font-size: 1.1em; }
 .stat-val-gold { color:var(--text-gold); font-weight:bold; font-size: 1.1em; }
 .stat-val-purple { color:var(--neon-purple); font-weight:bold; font-size: 1.1em; }
+.profile-version-indicator {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding: 10px 14px;
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    background: rgba(4, 15, 32, 0.55);
+    border-radius: 2px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.78em;
+    letter-spacing: 1.2px;
+}
+.profile-version-label {
+    color: var(--text-lore);
+    opacity: 0.8;
+    font-weight: 600;
+}
+.profile-version-value {
+    color: var(--neon-blue);
+    font-weight: 700;
+    text-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+}
 
 /* Botones Estilo Sistema del Anime */
 .btn {
