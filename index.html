@@ -16,12 +16,6 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- SPLASH SCREEN DE APERTURA (ICON-512) -->
-    <div id="sl-splash-screen" class="sl-splash-screen">
-        <div class="sl-splash-aura"></div>
-        <img src="icon-512.png" alt="Monarch" class="sl-splash-img">
-        <div class="sl-splash-label">[ SINCRONIZANDO SISTEMA ]</div>
-    </div>
     <!-- OVERLAY DE DAÑO FÍSICO Y PENALIZACIÓN -->
     <div class="damage-overlay" id="damage-overlay"></div>
     
@@ -567,6 +561,37 @@
             <!-- MODO B: OJO DE KANDIARU (SIN CRONÓMETRO O ANTES DE TIEMPO, 0 CASTIGO POR ABRIR) -->
             <div id="eval-mode-kandiaru" style="display:none;">
                 <div class="sl-kandiaru-prompt">
+                    <div class="sl-kandiaru-eye-wrap" aria-hidden="true">
+                        <svg class="sl-kandiaru-eye-svg" viewBox="0 0 120 60" width="96" height="48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Retícula de fondo minimalista -->
+                            <line x1="6" y1="30" x2="18" y2="30" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.45"/>
+                            <line x1="102" y1="30" x2="114" y2="30" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.45"/>
+                            <line x1="60" y1="5" x2="60" y2="11" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.4"/>
+                            <line x1="60" y1="49" x2="60" y2="55" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.4"/>
+
+                            <!-- Grupo de apertura inicial + parpadeo esporádico -->
+                            <g class="sl-kandiaru-eye-open">
+                                <g class="sl-kandiaru-eyelid">
+                                    <!-- Contorno del ojo del Arquitecto -->
+                                    <path d="M14 30 Q60 4 106 30 Q60 56 14 30 Z" fill="#020611" stroke="#7dd3fc" stroke-width="1.4"/>
+                                    <path d="M22 30 Q60 11 98 30 Q60 49 22 30 Z" stroke="#00e5ff" stroke-width="0.9" stroke-opacity="0.65"/>
+
+                                    <!-- Iris y pupila con micro-escaneo -->
+                                    <g class="sl-kandiaru-pupil">
+                                        <circle cx="60" cy="30" r="13.5" stroke="#00e5ff" stroke-width="1.4"/>
+                                        <circle cx="60" cy="30" r="9.5" stroke="#7dd3fc" stroke-width="0.8" stroke-dasharray="3 2.5" stroke-opacity="0.85"/>
+                                        <polygon points="60,20.5 64.5,30 60,39.5 55.5,30" fill="#00e5ff" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.15"/>
+                                        <circle cx="60" cy="30" r="2.6" fill="#ffffff"/>
+                                        <line x1="47" y1="30" x2="50.5" y2="30" stroke="#7dd3fc" stroke-width="0.9"/>
+                                        <line x1="69.5" y1="30" x2="73" y2="30" stroke="#7dd3fc" stroke-width="0.9"/>
+                                    </g>
+                                </g>
+                            </g>
+
+                            <!-- Guías horizontales holográficas -->
+                            <path d="M14 30 Q60 29.2 106 30" stroke="#00e5ff" stroke-width="0.7" stroke-opacity="0.3"/>
+                        </svg>
+                    </div>
                     <div class="sl-kandiaru-question">[ OJO DE KANDIARU ]: ¿Completaste esta directiva con honestidad?</div>
                     <div class="sl-kandiaru-sub" id="eval-kandiaru-sub">Cronómetro no completado — Evalúa tu desempeño real hoy:</div>
                 </div>
@@ -649,6 +674,14 @@
                     </button>
                 </div>
                 <button type="button" class="btn sl-no-work-btn" id="btn-no-work-today" onclick="toggleNoWorkToday()">HOY NO TRABAJO (EXIMIR SOLO HOY)</button>
+            </div>
+            <div class="sl-sound-vol-box">
+                <div class="sl-life-modules-title">VOLUMEN DEL SISTEMA</div>
+                <div class="sl-sound-vol-row">
+                    <button type="button" class="sl-sound-vol-btn" data-vol="1" onclick="setSystemSoundVolume(1)">100%</button>
+                    <button type="button" class="sl-sound-vol-btn" data-vol="0.4" onclick="setSystemSoundVolume(0.4)">40%</button>
+                    <button type="button" class="sl-sound-vol-btn" data-vol="0" onclick="setSystemSoundVolume(0)">Silencio</button>
+                </div>
             </div>
             <input type="text" class="input-dark" id="sched-name" placeholder="Materia (Ej: Publicidad)">
             <select class="input-dark" id="sched-type">

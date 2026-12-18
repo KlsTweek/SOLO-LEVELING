@@ -73,7 +73,8 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     extractionBuffUntil: null,
     history: { deaths: 0, goldLost: 0, itemsBroken: 0 },
     _arcFlags: {},
-    lifeModules: { workRoute: true, university: true, vacationMode: false }
+    lifeModules: { workRoute: true, university: true, vacationMode: false },
+    soundVolume: 1.0
 };
 
 function ensureLifeModules() {
@@ -529,9 +530,91 @@ function _holoChime(now, freq1, freq2, dur, vol = 0.045, type = 'triangle', dela
 }
 
 const _sfxPool = {};
+const _sfxPoolIdx = {};
+const _SFX_POOL_SIZE = 4;
+
+function getSystemSoundVolume() {
+    if (typeof p === 'undefined' || !p || typeof p.soundVolume !== 'number' || !Number.isFinite(p.soundVolume)) {
+        return 1.0;
+    }
+    return Math.max(0, Math.min(1, p.soundVolume));
+}
+window.getSystemSoundVolume = getSystemSoundVolume;
+
+function renderSoundVolumeUI() {
+    const vol = getSystemSoundVolume();
+    document.querySelectorAll('.sl-sound-vol-btn').forEach(btn => {
+        const btnVol = parseFloat(btn.getAttribute('data-vol'));
+        const isActive = Math.abs(btnVol - vol) < 0.05;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+}
+window.renderSoundVolumeUI = renderSoundVolumeUI;
+
+window.setSystemSoundVolume = function(val) {
+    if (!p) return;
+    const num = parseFloat(val);
+    p.soundVolume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 1.0;
+    if (typeof saveData === 'function') saveData();
+    renderSoundVolumeUI();
+    if (p.soundVolume > 0 && typeof playSystemSound === 'function') {
+        playSystemSound('click');
+    }
+};
+
+function _getPooledSfx(audioFileName) {
+    if (!_sfxPool[audioFileName]) {
+        const base = new Audio('sounds/' + audioFileName);
+        base.preload = 'auto';
+        const slots = [base];
+        for (let i = 1; i < _SFX_POOL_SIZE; i++) {
+            const c = base.cloneNode(true);
+            c.preload = 'auto';
+            slots.push(c);
+        }
+        _sfxPool[audioFileName] = slots;
+        _sfxPoolIdx[audioFileName] = 0;
+    }
+    const slots = _sfxPool[audioFileName];
+    const idx = _sfxPoolIdx[audioFileName] % slots.length;
+    _sfxPoolIdx[audioFileName] = idx + 1;
+    return slots[idx];
+}
+
 function playSystemSound(type = 'info', fromNotification = false) {
     if (document.hidden) return;
+    const masterVol = getSystemSoundVolume();
+    if (masterVol <= 0) return;
     _unlockAudioContext();
+
+    // Identidades sonoras distintivas por Web Audio (escaladas por masterVol)
+    if (audioCtx && audioCtx.state === 'running') {
+        const now = audioCtx.currentTime;
+        if (type === 'danger') {
+            _subThump(now, 108, 42, 0.28, 0.18 * masterVol, 0);
+            _holoChime(now, 240, 175, 0.18, 0.055 * masterVol, 'sawtooth', 0.01);
+            _holoChime(now, 190, 145, 0.22, 0.045 * masterVol, 'sawtooth', 0.15);
+            return;
+        }
+        if (type === 'purple' || type === 'arise') {
+            _subThump(now, 92, 30, 0.55, 0.24 * masterVol, 0);
+            _airSwipe(now, 260, 1450, 0.42, 0.095 * masterVol, 1.4);
+            _holoChime(now, 320, 480, 0.36, 0.032 * masterVol, 'triangle', 0.08);
+            return;
+        }
+        if (type === 'stat_up') {
+            _holoChime(now, 740, 1046, 0.09, 0.052 * masterVol, 'triangle', 0);
+            _holoChime(now, 1046, 1480, 0.12, 0.048 * masterVol, 'sine', 0.055);
+            return;
+        }
+        if (type === 'parry') {
+            _holoChime(now, 1980, 2640, 0.085, 0.065 * masterVol, 'triangle', 0);
+            _holoChime(now, 3120, 1680, 0.14, 0.04 * masterVol, 'sine', 0.012);
+            _airSwipe(now, 2200, 900, 0.11, 0.055 * masterVol, 2.8);
+            return;
+        }
+    }
 
     let audioFileName = 'system-notification.mp3';
     let vol = 0.85;
@@ -539,26 +622,21 @@ function playSystemSound(type = 'info', fromNotification = false) {
     if (type === 'type' || type === 'click') {
         audioFileName = 'notification-clic.mp3';
         vol = 0.6;
-    } else if (type === 'check' || type === 'step_arrow') {
+    } else if (type === 'check' || type === 'step_arrow' || type === 'stat_up' || type === 'parry') {
         audioFileName = 'system-check.mp3';
         vol = 0.72;
-    } else if (type === 'monarch_awakening' || type === 'dungeon_major' || type === 'gold' || type === 'success') {
+    } else if (type === 'monarch_awakening' || type === 'dungeon_major' || type === 'gold' || type === 'success' || type === 'purple' || type === 'arise') {
         audioFileName = 'system-levelup.mp3';
         vol = 0.88;
     }
 
     try {
-        let sfx = _sfxPool[audioFileName];
-        if (!sfx) {
-            sfx = new Audio('sounds/' + audioFileName);
-            sfx.preload = 'auto';
-            _sfxPool[audioFileName] = sfx;
-        }
-        sfx.volume = vol;
+        const sfx = _getPooledSfx(audioFileName);
+        sfx.volume = Math.max(0, Math.min(1, vol * masterVol));
         sfx.currentTime = 0;
         sfx.play().catch(() => {
             if (audioCtx && audioCtx.state === 'running') {
-                _holoChime(audioCtx.currentTime, type === 'type' ? 1480 : 660, type === 'type' ? 1920 : 990, 0.08, 0.04, 'triangle', 0);
+                _holoChime(audioCtx.currentTime, type === 'type' ? 1480 : 660, type === 'type' ? 1920 : 990, 0.08, 0.04 * masterVol, 'triangle', 0);
             }
         });
     } catch (e) {}
@@ -3587,7 +3665,7 @@ window.attemptClashParry = function() {
             strikeBtn.innerText = 'CONTRAATAQUE LISTO (0s)';
         }
         pushRaidLog("¡DESVÍO PERFECTO! Bloqueaste la embestida del Jefe sin recibir daño y recargaste tu arma.", "#00ffcc");
-        if (typeof playSystemSound === "function") playSystemSound('step_arrow');
+        if (typeof playSystemSound === "function") playSystemSound('parry');
     }
 };
 

@@ -525,8 +525,9 @@ function openArcProtocolsModal() {
 function openModal(id) { 
     let m = document.getElementById(id); 
     if (m) m.style.display = 'flex'; 
-    if (id === 'schedule-modal' && typeof renderLifeModulesUI === 'function') {
-        renderLifeModulesUI();
+    if (id === 'schedule-modal') {
+        if (typeof renderLifeModulesUI === 'function') renderLifeModulesUI();
+        if (typeof renderSoundVolumeUI === 'function') renderSoundVolumeUI();
     }
 }
 
@@ -627,7 +628,7 @@ window.allocateStatPoint = function(statKey) {
     if (!p.magmaOverheal && p.hp > maxHP) p.hp = maxHP;
     if ((p.mp || 0) > maxMP) p.mp = maxMP;
 
-    if (typeof playSystemSound === 'function') playSystemSound('check');
+    if (typeof playSystemSound === 'function') playSystemSound('stat_up');
     if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} }
     if (typeof saveData === 'function') saveData();
     if (typeof updateHUD === 'function') updateHUD();
@@ -2512,12 +2513,4 @@ async function _silentSyncWebPush() {
 
 window.addEventListener('load', () => {
     setTimeout(_silentSyncWebPush, 1200);
-    const splash = document.getElementById('sl-splash-screen');
-
-    if (!splash) return;
-    const isDayZero = (typeof p !== 'undefined' && p && !p.dayZeroCompleted);
-    setTimeout(() => {
-        splash.classList.add('splash-hide');
-        setTimeout(() => { if (splash.parentNode) splash.remove(); }, 480);
-    }, isDayZero ? 180 : 850);
 });

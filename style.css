@@ -3245,6 +3245,69 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     margin-top: 4px;
 }
 
+/* ===== OJO DE KANDIARU (SOLO TRANSFORM + OPACITY, 60 FPS) ===== */
+.sl-kandiaru-eye-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto 8px auto;
+    width: 104px;
+    height: 50px;
+    background: #020611;
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.sl-kandiaru-eye-svg {
+    display: block;
+    width: 96px;
+    height: 48px;
+}
+
+.sl-kandiaru-eye-open {
+    transform-box: fill-box;
+    transform-origin: center center;
+    opacity: 0;
+    transform: scaleY(0.05);
+    animation: slKandiaruOpen 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.sl-kandiaru-eyelid {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: slKandiaruBlink 6s cubic-bezier(0.22, 1, 0.36, 1) 2.5s infinite;
+    will-change: transform, opacity;
+}
+
+.sl-kandiaru-pupil {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: slKandiaruScan 2.3s cubic-bezier(0.45, 0, 0.55, 1) 0.45s 1 forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slKandiaruOpen {
+    0%   { opacity: 0.1; transform: scaleY(0.04); }
+    45%  { opacity: 1;   transform: scaleY(1.04); }
+    100% { opacity: 1;   transform: scaleY(1); }
+}
+
+@keyframes slKandiaruScan {
+    0%   { transform: translateX(0px) scale(0.96); opacity: 0.85; }
+    24%  { transform: translateX(-8px) scale(1);   opacity: 1; }
+    62%  { transform: translateX(8px) scale(1);    opacity: 1; }
+    84%  { transform: translateX(-1px) scale(1);   opacity: 1; }
+    100% { transform: translateX(0px) scale(1);    opacity: 1; }
+}
+
+@keyframes slKandiaruBlink {
+    0%, 92%, 100% { transform: scaleY(1);    opacity: 1; }
+    95%           { transform: scaleY(0.06); opacity: 0.5; }
+    97.5%         { transform: scaleY(1);    opacity: 1; }
+}
+
 .sl-eval-options-stack {
     display: flex;
     flex-direction: column;
@@ -3401,7 +3464,7 @@ body.penalty-active .nav {
 .modal-content {
     background: var(--bg-card); padding: 28px 24px; border-radius: 2px; border: 2px solid var(--neon-blue);
     width: 100%; max-width: 400px; max-height: 85vh; overflow-y: auto;
-    box-shadow: 0 0 40px rgba(0,210,255,0.25); animation: modalPop 0.25s ease-out forwards;
+    box-shadow: 0 0 40px rgba(0,210,255,0.25);
 }
 
 .modal-content:not(#inspect-modal .modal-content) {
@@ -3414,8 +3477,6 @@ body.penalty-active .nav {
     border-radius: 1px !important;
     padding: 22px 18px !important;
 }
-
-@keyframes modalPop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 .modal-title { text-align: center; font-size: 1.5em; color: var(--neon-blue); margin-bottom: 15px; text-transform: uppercase; text-shadow: 0 0 12px rgba(0,210,255,0.3); }
 .modal-desc { font-size: 0.95em; color: var(--text-lore); margin-bottom: 18px; text-align: center; }
@@ -5129,58 +5190,6 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     display: none;
 }
 
-/* ===== SPLASH SCREEN DE APERTURA (ICON-512) ===== */
-.sl-splash-screen {
-    position: fixed;
-    inset: 0;
-    background: radial-gradient(circle at 50% 44%, #110826 0%, #030611 72%, #010207 100%);
-    z-index: 20000;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 16px;
-    transition: opacity 0.45s ease, transform 0.45s ease;
-}
-
-.sl-splash-screen.splash-hide {
-    opacity: 0;
-    transform: scale(1.03);
-    pointer-events: none;
-}
-
-.sl-splash-aura {
-    position: absolute;
-    width: 240px;
-    height: 240px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, rgba(0, 229, 255, 0.1) 50%, transparent 72%);
-    filter: blur(18px);
-    pointer-events: none;
-}
-
-.sl-splash-img {
-    position: relative;
-    width: 190px;
-    height: 190px;
-    object-fit: contain;
-    filter: drop-shadow(0 0 22px rgba(168, 85, 247, 0.65));
-    animation: slSplashRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.sl-splash-label {
-    position: relative;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.74em;
-    letter-spacing: 3px;
-    color: #bae6fd;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
-}
-
-@keyframes slSplashRise {
-    0%   { opacity: 0; transform: translateY(10px) scale(0.94); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-}
 /* Indicador sutil debajo de portales ya conquistados (en lugar de ✓) */
 .sonar-blip-cleared-pip {
     position: absolute;
@@ -5311,3 +5320,41 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     color: #fef3c7 !important;
     box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
 }
+
+/* CONTROL DE VOLUMEN DEL SISTEMA (#schedule-modal) */
+.sl-sound-vol-box {
+    background: #020611;
+    border: 1px solid rgba(125, 211, 252, 0.38);
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+}
+
+.sl-sound-vol-row {
+    display: flex;
+    gap: 8px;
+}
+
+.sl-sound-vol-btn {
+    flex: 1;
+    padding: 9px 6px;
+    background: #020611;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 2px;
+    color: #7dd3fc;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78em;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sl-sound-vol-btn.active {
+    background: rgba(0, 229, 255, 0.16);
+    border-color: #00e5ff;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.28);
+}
+
