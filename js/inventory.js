@@ -1831,8 +1831,8 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
             ? `🌩️ Destilado de Baran: Tus misiones activas adelantaron +12 min (contadores reales intactos) y -20 Fatiga.`
             : `🌩️ Destilado de Baran: -20 Fatiga instantánea (No tenías misiones de tiempo fijo activas).`, "purple");
     } else if (item.id === "c_liquid_shadow") {
-        p.zeroMpDrainUntil = now + (45 * 60000);
-        systemNotify("🖤 Esencia de Sombra Líquida: Tus Comandantes consumen 0 MP/min durante 45 minutos.", "purple");
+        p.zeroMpDrainUntil = now + (60 * 60000);
+        systemNotify("🖤 Esencia de Sombra Líquida: Tus Comandantes consumen 0 MP/min durante 60 minutos.", "purple");
     } else if (item.id === "c_demon_blood") {
         p.demonBloodUntil = now + (90 * 60000);
         systemNotify("👹 Sangre de Demonio Noble activa (90m): Al sellar misiones o fases absorberás +20 HP y +140 MP.", "danger");
@@ -1969,15 +1969,8 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
             if (typeof renderRoutine === "function") renderRoutine();
         }
     } else if (item.id === "p_xp_boost") {
-        p.xp += 140;
-        while (p.xp >= p.maxXp) {
-            p.level++;
-            p.xp -= p.maxXp;
-            p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
-            p.hp = calculateHunterMaxHP(); p.sp = 100;
-            p.crystals = (p.crystals || 0) + 2;
-            systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}!`, "gold");
-        }
+        if (typeof grantPlayerXP === "function") grantPlayerXP(140);
+        else p.xp += 140;
         systemNotify("📘 Grimorio del Arquitecto descifrado: +140 XP.", "gold");
 } else if (item.id === "p_bloodlust") {
         if (p.bosses && p.bosses.length > 0) {

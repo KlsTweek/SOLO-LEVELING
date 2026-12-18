@@ -189,7 +189,7 @@ function getEffectiveMissionSpCost(m) {
         spCost = Math.max(2, spCost - Math.floor(antCount / 5));
     }
     if (hasEq("eq_a_boots_e") && (m.stat === 'str' || m.id.includes('clean'))) {
-        spCost = Math.max(2, spCost - 3);
+        spCost = Math.max(2, spCost - 5);
     }
     if (hasEq("eq_a_serpento") && m.id.includes('traffic')) {
         spCost = Math.floor(spCost * 0.5);
@@ -220,14 +220,14 @@ function getEffectiveMissionGoldReward(m) {
     let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
 
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
-    let igrisBuff = igrisActive ? 1 + (((p.shadowArmy && p.shadowArmy.igris ? p.shadowArmy.igris.level : 1) || 1) * 0.03) : 1;
+    let igrisBuff = igrisActive ? 1 + (((p.shadowArmy && p.shadowArmy.igris ? p.shadowArmy.igris.level : 1) || 1) * 0.04) : 1;
 
     let netGold = 0;
     if (p.starStreamNext && (m.gold || 0) > 0) {
         netGold = Math.floor((m.gold || 0) * 3 * igrisBuff);
     } else {
         let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((35 + ((beruLvl - 1) * 3)) / 100)) : 1.0;
+        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((40 + ((beruLvl - 1) * 4)) / 100)) : 1.0;
         let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.10 : 1.0;
         let taxRate = (p._arcGildedUntil && now < p._arcGildedUntil) ? 1.0 : (typeof GOLD_NERF !== 'undefined' ? GOLD_NERF : 0.20);
         netGold = Math.floor((m.gold || 0) * igrisBuff * beruGoldMult * wolfGoldMult * taxRate);
@@ -238,8 +238,8 @@ function getEffectiveMissionGoldReward(m) {
         let orcMult = hasEq("eq_acc_metus") ? 4.5 : 3;
         netGold += Math.floor(availOrcs * orcMult);
     }
-    if (m.id && m.id.includes('traffic') && hasEq("eq_a_serpento")) netGold += 15;
-    if (hasEq("eq_acc_silver")) netGold += 10;
+    if (m.id && m.id.includes('traffic') && hasEq("eq_a_serpento")) netGold += 35;
+    if (hasEq("eq_acc_silver")) netGold += 25;
 
     return netGold;
 }

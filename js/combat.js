@@ -457,7 +457,7 @@ function populateMissionEvaluationModal() {
 
     // Cálculo de vista previa de recompensas Rango S
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
-    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.03) : 1;
+    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
     let rankSXpMult = 1.0;
     if (hasEq("eq_w_kamish")) rankSXpMult *= 1.15;
     if (p.equippedShadows && p.equippedShadows.includes('tusk')) rankSXpMult *= 1.15;
@@ -737,7 +737,11 @@ function executeSealRankC() {
         systemNotify("Maldición de Insomnio: Sellado fuera del toque de queda nocturno (+0 XP, 0 G). Tu Racha sigue protegida.", "danger");
     }
 
-    p.xp += finalXP;
+    if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
+    else {
+        p.xp += finalXP;
+        checkLevelUpAfterSeal(maxHP, currentDayStr);
+    }
     p.mp = Math.min(maxMP, (p.mp || 0) + mpGain);
 
     if (pendingReward.id) {
@@ -778,8 +782,6 @@ function executeSealRankC() {
 
     if (typeof playSystemSound === "function") playSystemSound('check');
     systemNotify(`[RANGO C — MÍNIMO VIABLE]: +${finalXP} XP (40%), 0 G y +${mpGain} MP. 0 penalización de HP y Racha Perfecta protegida.`, "info");
-
-    checkLevelUpAfterSeal(maxHP, currentDayStr);
 
     pendingReward = null;
     if (typeof updateHUD === "function") updateHUD();
@@ -914,7 +916,7 @@ function executeSealSuccess(forcedCrit = false) {
     }
 
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
-    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.03) : 1;
+    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
     let critMult = isCrit ? 1.15 : 1.0;
 
     // Bono de +15% EXP en Rango S (Ira de Kamish, Tusk o ítems reasignados)
@@ -939,7 +941,7 @@ function executeSealSuccess(forcedCrit = false) {
     }
 
     let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((35 + ((beruLvl - 1) * 3)) / 100)) : 1.0;
+    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((40 + ((beruLvl - 1) * 4)) / 100)) : 1.0;
     let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.15 : 1.0;
     let copperFocusMult = (pendingReward.type === 'study' && hasEq("eq_acc_copper")) ? 1.25 : 1.0;
     let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
@@ -998,7 +1000,6 @@ function executeSealSuccess(forcedCrit = false) {
         systemNotify("Maldición de Insomnio: Has quemado tu estamina fuera del toque de queda nocturno. +0 G, +0 XP.", "danger");
     }
 
-    p.xp += finalXP;
     p.gold += finalGold;
 
     let mpGain = (pendingReward.type === 'study') ? ((pendingReward.mins === 25) ? 110 : 35) : 25;
@@ -1169,11 +1170,6 @@ function executeSealSuccess(forcedCrit = false) {
         if (pendingReward.stat && p.stats && p.stats[pendingReward.stat] !== undefined) {
             if (pendingReward.stat !== 'int' || !p.intBlockedUntil || now > p.intBlockedUntil) {
                 let gain = 0.05;
-                if (pendingReward.stat === 'int' && p.sageTeaActive) {
-                    gain *= 2;
-                    p.sageTeaActive = false;
-                    systemNotify("Infusión del Sabio consumida: Ganancia de INT duplicada (+0.10 INT).", "purple");
-                }
                 p.stats[pendingReward.stat] = +(p.stats[pendingReward.stat] + gain).toFixed(2);
             }
         }
@@ -1187,8 +1183,9 @@ function executeSealSuccess(forcedCrit = false) {
             let allToday = getTodayMissions();
             if (allToday.length > 0 && p.completedToday.length >= allToday.length) {
                 p.contractActive = null;
-                p.gold += 250;
-                systemNotify("¡CONTRATO DE SANGRE CUMPLIDO AL 100%! Recibes +250 G limpios y +2 Cristales de Maná.", "gold");
+                p.gold += 280;
+                p.crystals = (p.crystals || 0) + 2;
+                systemNotify("¡CONTRATO DE SANGRE CUMPLIDO AL 100%! Recibes +280 G limpios y +2 Cristales de Maná.", "gold");
             }
         }
 
@@ -1206,11 +1203,6 @@ function executeSealSuccess(forcedCrit = false) {
         p.missionTimestampsToday['study_focus'] = now;
         if (!p.intBlockedUntil || now > p.intBlockedUntil) {
             let intGain = (pendingReward.mins === 25 ? 0.10 : 0.03);
-            if (p.sageTeaActive) {
-                intGain *= 2;
-                p.sageTeaActive = false;
-                systemNotify(`Infusión del Sabio consumida: Ganancia de INT duplicada (+${intGain.toFixed(2)} INT).`, "purple");
-            }
             p.stats.int = +(p.stats.int + intGain).toFixed(2);
         }
         if (p.timeStats) {
@@ -1231,7 +1223,11 @@ function executeSealSuccess(forcedCrit = false) {
         }
     }
 
-    checkLevelUpAfterSeal(maxHP, currentDayStr);
+    if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
+    else {
+        p.xp += finalXP;
+        checkLevelUpAfterSeal(maxHP, currentDayStr);
+    }
 
     pendingReward = null;
     ensureShadowStructure();

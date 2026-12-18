@@ -53,7 +53,7 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     sRankCleared: false,
     stats: { str: 1.0, int: 1.0, agi: 1.0 },
     shadowArmy: {
-        igris: { unlocked: true, level: 1, active: false },
+        igris: { unlocked: false, level: 1, active: false },
         tank:  { unlocked: false, level: 1, active: false, cooldownUntil: null, usesLeft: 2 },
         iron:  { unlocked: false, level: 1, active: false },
         tusk:  { unlocked: false, level: 1, active: false },
@@ -567,6 +567,37 @@ function getRequiredXpForLevel(lvl) {
     return Math.floor(100 + ((Math.max(1, lvl) - 1) * 18));
 }
 
+window.grantPlayerXP = function(amount = 0) {
+    if (!p) return;
+    if (amount > 0) p.xp = (p.xp || 0) + amount;
+    let leveledUp = false;
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    while (p.xp >= p.maxXp) {
+        leveledUp = true;
+        p.level++;
+        p.xp -= p.maxXp;
+        p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
+        let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
+        let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
+        p.hp = maxHP;
+        p.sp = 100;
+        p.mp = maxMP;
+        p.crystals = (p.crystals || 0) + 2;
+        if (p.fallenSoulsPendingNextLvl) {
+            p.fallenSoulsPendingNextLvl = false;
+            p.phoenixFeatherActive = currentDayStr;
+            p.arcticShield = (p.arcticShield || 0) + 120;
+            if (typeof systemNotify === "function") {
+                systemNotify("¡BENDICIÓN DE NIVEL ACTIVADA [Protección de las Almas Caídas]! «Jehová guardará tu salida y tu entrada» (Salmos 121:8). Seguro de vida celestial activo hoy y +120 de Escudo de Gracia.", "dungeon_major");
+            }
+        }
+        if (typeof systemNotify === "function") {
+            systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM).`, "gold");
+        }
+    }
+    if (leveledUp && typeof saveData === "function") saveData();
+};
+
 function migrateToManhwaXpCurve() {
     if (!p || p.xpCurveMigratedV5) return;
 
@@ -978,7 +1009,7 @@ function checkDaily(forcedDayStr = null) {
                 id: "lunch_ticket",
                 icon: "🥗",
                 title: "Cupón de Almuerzo",
-                desc: "Regenera 40 SP de forma pausada. Válido únicamente de 11:15 AM a 2:15 PM.",
+                desc: "Regenera 40 SP de forma pausada. Válido únicamente de 11:15 AM a 2:00 PM.",
                 rank: "B",
                 type: "item"
             });
@@ -1635,6 +1666,9 @@ function triggerSleepCheatPenalty(bioDayStr) {
 document.addEventListener('pointerdown', (e) => {
     if (!p || !isSleepingNow()) return;
     if (e.target && e.target.closest('[onclick*="wakeUpFromSleepMode"]')) return;
+    let now = new Date();
+    let curMins = now.getHours() * 60 + now.getMinutes();
+    if (curMins >= 255 && curMins < 270) return;
     if (p.sleepModeActivatedAt && (Date.now() - p.sleepModeActivatedAt > 600000)) {
         triggerSleepCheatPenalty(getBiologicalDayStr());
     }
@@ -1836,16 +1870,16 @@ function systemTick() {
 
     if (!p.penaltyActive && !isNightBleed && p.hp < maxHealth) {
         let longLvl = (p.hunterSkills && p.hunterSkills.longevity) ? p.hunterSkills.longevity.lvl : 1;
-        let passiveRegen = longLvl / 60; // Desc: +lvl HP por HORA
+        let passiveRegen = (longLvl * 2) / 60;
         p.hp = Math.min(maxHealth, +(p.hp + passiveRegen).toFixed(4));
     }
 
     if (!p.penaltyActive && p.equippedShadows && p.equippedShadows.includes('beru')) {
         if (!isNightBleed && p.hp < maxHealth) {
-            p.hp = Math.min(maxHealth, +(p.hp + 2).toFixed(1));
+            p.hp = Math.min(maxHealth, +(p.hp + 3).toFixed(1));
         }
         if (!isNightBleed && p.sp < 100) {
-            p.sp = Math.min(100, p.sp + 2);
+            p.sp = Math.min(100, p.sp + 3);
         }
         if (!document.hidden && typeof updateHUD === "function") updateHUD();
     }
@@ -1912,7 +1946,7 @@ function initializeSystem() {
             id: "lunch_ticket",
             icon: "🥗",
             title: "Cupón de Almuerzo",
-            desc: "Uso de 11:15 AM a 2:15 PM. Regenera 40 SP.",
+            desc: "Regenera 40 SP de forma pausada. Válido únicamente de 11:15 AM a 2:00 PM.",
             rank: "B",
             type: "item"
         });
@@ -3255,7 +3289,7 @@ function raidTick() {
 
     if ((b === 'poison' || b === 'toxic') && !_hasEq("eq_a_gloves_c") && raidTimeLeft % 3 === 0) {
         let longLvl = (p.hunterSkills && p.hunterSkills.longevity) ? p.hunterSkills.longevity.lvl : 1;
-        let poisonDmg = +(1 * Math.max(0.2, 1 - (longLvl * 0.06))).toFixed(2);
+        let poisonDmg = +(1 * Math.max(0.2, 1 - (longLvl * 0.08))).toFixed(2);
         dealRaidDamage(poisonDmg, "El veneno de la mazmorra consumió tus signos vitales.");
     }
     if (b === 'fire' && !_hasEq("eq_acc_cerberus") && raidTimeLeft % 10 === 0 && p.sp > 5) {
@@ -3637,14 +3671,22 @@ function advancePhase() {
         let completedDung = activeDungeon;
         stopBiomeCanvas();
 
+        let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
+        let igrisBuff = igrisActive ? 1 + (((p.shadowArmy && p.shadowArmy.igris ? p.shadowArmy.igris.level : 1) || 1) * 0.04) : 1;
         let nationalMult = (_hasEq("eq_acc_national") && ['A', 'S', 'SSS'].includes(completedDung.rank)) ? 1.30 : 1.0;
         let wolfMult = _hasEq("eq_acc_wolf") ? 1.10 : 1.0;
         let voidMult = (p.voidXpBuffUntil && Date.now() < p.voidXpBuffUntil) ? 2.0 : 1.0;
         if (p.circadianXpBuffUntil && Date.now() < p.circadianXpBuffUntil) voidMult *= 1.10;
 
-        let gainedXP = Math.floor(completedDung.rewards.xp * nationalMult * voidMult);
+        let gainedXP = Math.floor(completedDung.rewards.xp * igrisBuff * nationalMult * voidMult);
         if (Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer')) gainedXP = Math.floor(gainedXP * 1.05);
-        let gainedGold = Math.floor(completedDung.rewards.gold * nationalMult * wolfMult);
+        let gainedGold = Math.floor(completedDung.rewards.gold * igrisBuff * nationalMult * wolfMult);
+
+        if (p.redBeaconGoldDouble) {
+            gainedGold *= 2;
+            p.redBeaconGoldDouble = false;
+            if (typeof systemNotify === "function") systemNotify("🚨 Baliza Roja consumida: Oro de Mazmorra duplicado (x2).", "gold");
+        }
 
         if (p.whiteTigerBounty) {
             gainedGold += 110;
@@ -3657,13 +3699,17 @@ function advancePhase() {
             if (typeof systemNotify === "function") systemNotify("Concesión Tigre Blanco liquidada: +110 G sin impuestos, 2 minerales extraídos y llave reembolsada por Baek Yoonho.", "gold");
         }
 
-        if (p.starStreamNext) {
+        if (p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) {
             gainedGold *= 3;
-            p.starStreamNext = false;
-            if (typeof systemNotify === "function") systemNotify("¡Patrocinio del Star Stream consumido! Oro de Mazmorra triplicado.", "gold");
+            if (p.starStreamCharges && p.starStreamCharges > 1) {
+                p.starStreamCharges--;
+            } else {
+                p.starStreamCharges = 0;
+                p.starStreamNext = false;
+            }
+            if (typeof systemNotify === "function") systemNotify(`¡Patrocinio del Star Stream aplicado! Oro de Mazmorra triplicado (${p.starStreamCharges || 0} cargas restantes).`, "gold");
         }
 
-        p.xp += gainedXP;
         p.gold += gainedGold;
         p.totalMissions = (p.totalMissions || 0) + 1;
 
@@ -3715,15 +3761,8 @@ function advancePhase() {
             if (typeof systemNotify === "function") systemNotify(`Botín de Jefe: +${bonusCrystals} Cristales de Maná.`, "purple");
         }
 
-        while (p.xp >= p.maxXp) {
-            p.level++;
-            p.xp -= p.maxXp;
-            p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
-            p.hp = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
-            p.sp = 100;
-            p.crystals = (p.crystals || 0) + 2;
-            if (typeof systemNotify === "function") systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}!`, "gold");
-        }
+        if (typeof grantPlayerXP === "function") grantPlayerXP(gainedXP);
+        else p.xp += gainedXP;
 
         let overlay = document.getElementById('dungeon-overlay');
         if (overlay) {
