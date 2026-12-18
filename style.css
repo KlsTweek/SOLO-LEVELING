@@ -1336,6 +1336,8 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     content: ''; position: absolute; width: 136%; height: 136%;
     border-radius: 50%; border: 1.5px dashed #ff2a55;
     animation: spinRift 3.5s linear infinite;
+    z-index: 1;
+    pointer-events: none;
 }
 
 .sonar-blip-badge {
@@ -1352,6 +1354,7 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     color: #e0f2fe;
     white-space: nowrap;
     letter-spacing: 0.4px;
+    z-index: 4;
 }
 
 .sonar-blip.red-gate-blip .sonar-blip-badge {
