@@ -48,7 +48,7 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     finances: { freeBalance: 0, vaultGoals: [] },
     dungeonKeys: { rankE: 0, rankD: 0, rankC: 0, rankB: 0, rankA: 0, rankS: 0, rankSSS: 0 },
     inventory: [], bosses: [], schedules: [], titles: [],
-    perfectDays: 0, completedToday: [], activeMissions: {}, totalMissions: 0,
+    perfectDays: 0, completedToday: [], failedToday: [], rankCToday: [], activeMissions: {}, totalMissions: 0,
     lastLogin: todayStr, lastSunday: null, studyCompletedToday: false, isInit: false,
     sRankCleared: false,
     stats: { str: 1.0, int: 1.0, agi: 1.0 },
@@ -174,7 +174,7 @@ const HUNTER_SKILLS_META = {
     },
     dagger_mastery: {
         id: 'dagger_mastery', type: 'passive', name: 'Maestría en Armas Cortas', maxLvl: 10,
-        desc: (lvl) => `Técnica de Asesino: Aumenta tu daño directo un +${(lvl * 3.5).toFixed(1)}% y ensancha +${(lvl * 1.2).toFixed(1)}% la barra crítica del Corte Dimensional. (Sube con cada Corte y golpe a Jefes).`
+        desc: (lvl) => `Técnica de Asesino: Aumenta tu daño directo un +${(lvl * 3.5).toFixed(1)}% y otorga +${(lvl * 1.5).toFixed(1)}% de probabilidad de Crítico automático al sellar en Rango S. (Sube con cada sello Rango S y golpe a Jefes).`
     },
     // --- HABILIDADES ACTIVAS EQUILIBRADAS ---
     sprint: {
@@ -183,7 +183,7 @@ const HUNTER_SKILLS_META = {
     },
     vital_strike: {
         id: 'vital_strike', type: 'active', name: 'Mutilación', maxLvl: 5, mpCost: 60, cdSec: 12,
-        desc: (lvl) => `En Choque de Jefe: Estocada al punto débil que inflige x${(1.55 + (lvl * 0.15)).toFixed(2)} de daño crítico inmediato y drena +${5 + (lvl * 2)} HP. Fuera de Mazmorra: Ensancha +15% tu próximo Corte (Potenciado por Guanteletes).`
+        desc: (lvl) => `En Choque de Jefe: Estocada al punto débil que inflige x${(1.55 + (lvl * 0.15)).toFixed(2)} de daño crítico inmediato y drena +${5 + (lvl * 2)} HP. Fuera de Mazmorra: Garantiza Crítico automático en tu próximo sello de Rango S (Potenciado por Guanteletes).`
     },
     bloodlust: {
         id: 'bloodlust', type: 'active', name: 'Intención Asesina (Sed de Sangre)', maxLvl: 3, mpCost: 85, cdSec: 45,
@@ -301,9 +301,9 @@ window.castHunterSkill = function(skillId) {
             if (clashBossHP <= 0) finishBossClash();
         } else {
             p.nextBossCrit = true;
-            p.nextSlashWiden = true;
+            p.autoCritSealCharges = (p.autoCritSealCharges || 0) + 1;
             p.hp = Math.min(maxHP, +(p.hp + heal).toFixed(1));
-            systemNotify(`[Tajo Vital Nv.${sk.lvl}]: +${heal} HP, Zona Vital ensanchada en tu próximo Corte y Crítico listo.`, "gold");
+            systemNotify(`[Tajo Vital Nv.${sk.lvl}]: +${heal} HP, Crítico automático garantizado en tu próximo sello Rango S y golpe a Jefe.`, "gold");
         }
     } else if (skillId === 'bloodlust') {
         let durSec = 7 + (sk.lvl * 3) + (hasHelm ? 3 : 0);
@@ -633,6 +633,19 @@ function isMercyActive() {
     return !!(p && p.mercyUntil && Date.now() < p.mercyUntil);
 }
 
+function getEffectiveCurfewMins(bioDayStr = null) {
+    if (!p) return 22 * 60;
+    let dStr = bioDayStr || getBiologicalDayStr();
+    let mins = 22 * 60; // 10:00 PM toque de queda base por desvelo
+    if (p.tankCurfewDelayDay === dStr) mins += 45;
+    if (p.nightPassActive === dStr || p.movieNightCurfewDay === dStr) {
+        mins = Math.max(mins, 23 * 60 + 20);
+    }
+    if (isMercyActive()) mins = 26 * 60;
+    return mins;
+}
+window.getEffectiveCurfewMins = getEffectiveCurfewMins;
+
 window.grantHunterShield = function(amount, sourceLabel = '') {
     if (!p || !amount || amount <= 0) return { added: 0, overflow: 0, msg: '' };
     let cur = Math.min(800, Math.max(0, Math.floor(p.arcticShield || 0)));
@@ -663,29 +676,112 @@ window.grantHunterShield = function(amount, sourceLabel = '') {
 };
 
 /* ==========================================================================
-   6. CHEQUEO DIARIO BIOLÓGICO (4:30 AM, RACHAS, RESACA Y BONO CIRCADIANO)
+   6. CHEQUEO DIARIO BIOLÓGICO (4:30 AM, RACHAS, RESACA Y PROTOCOLO DE RETORNO)
    ========================================================================== */
+window.openReturnProtocolModal = function(daysAbsent) {
+    const mountModal = () => {
+        if (!document.body) return;
+        let old = document.getElementById('sl-return-protocol-overlay');
+        if (old) old.remove();
+
+        let cornerSVG = (typeof getBaroqueCornerSVG === "function") ? getBaroqueCornerSVG() : '';
+        let ov = document.createElement('div');
+        ov.id = 'sl-return-protocol-overlay';
+        ov.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,18,0.95); backdrop-filter:blur(6px); z-index:14350; display:flex; justify-content:center; align-items:center; padding:18px;';
+        ov.innerHTML = `
+            <div class="sl-holo-frame" style="width:100%; max-width:415px; cursor:default;">
+                <div class="sl-holo-rail top"><span class="rail-core"></span></div>
+                <div class="sl-holo-glass">
+                    <div class="sl-holo-inner-box" style="padding:20px 16px; text-align:center;">
+                        <span class="sl-baroque-corner tl">${cornerSVG}</span>
+                        <span class="sl-baroque-corner tr">${cornerSVG}</span>
+                        <span class="sl-baroque-corner bl">${cornerSVG}</span>
+                        <span class="sl-baroque-corner br">${cornerSVG}</span>
+                        <div class="sl-holo-header-row" style="margin-bottom:8px;">
+                            <div class="sl-excl-square"><span class="sl-excl-circle-inner">!</span></div>
+                            <div class="sl-title-rect">PROTOCOLO DE RETORNO</div>
+                        </div>
+                        <div class="sl-holo-subbracket" style="margin-bottom:12px; color:#7dd3fc;">
+                            [ RECEPTÁCULO INACTIVO POR ${daysAbsent} DÍAS — RECALIBRANDO ]
+                        </div>
+                        <div style="text-align:left; background:rgba(3,12,28,0.9); border:1px solid rgba(125,211,252,0.45); padding:11px 13px; font-size:0.82em; color:#e0f2fe; line-height:1.55; margin-bottom:12px;">
+                            <div>• <b style="color:#7dd3fc;">VITALIDAD AL 100%:</b> HP y Estamina (0 Fatiga) restaurados sin muerte ni Resaca.</div>
+                            <div>• <b style="color:#fef08a;">PATRIMONIO INTACTO:</b> Nivel ${p ? p.level : 1}, ${p ? (p.gold || 0) : 0} G, Reliquias y Ejército de Sombras conservados al 100%.</div>
+                            <div>• <b style="color:#cbd5e1;">REINICIO LIMPIO:</b> Solo tu racha diaria actual volvió a 0 Días.</div>
+                        </div>
+                        <div style="background:rgba(8,24,48,0.82); border:1px dashed rgba(125,211,252,0.5); padding:9px 11px; margin-bottom:14px; font-size:0.8em; color:#bae6fd;">
+                            <b style="color:#ffffff;">MISIÓN OPCIONAL DE CALENTAMIENTO (5 MIN • +100 XP)</b><br>
+                            Dedica 5 minutos ligeros a estirar, hidratarte u ordenar tu espacio para volver al ritmo.
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:8px;">
+                            <button class="btn btn-main" style="width:100%; padding:12px;" onclick="acceptReturnWarmupFromModal()">
+                                [ INICIAR CALENTAMIENTO DE 5 MIN (+100 XP) ]
+                            </button>
+                            <button class="btn btn-blue" style="width:100%; padding:11px;" onclick="closeReturnProtocolModalClean()">
+                                [ REANUDAR LIMPIO ]
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="sl-holo-rail bottom"><span class="rail-core"></span></div>
+            </div>
+        `;
+        document.body.appendChild(ov);
+        if (typeof playSystemSound === 'function') playSystemSound('info');
+    };
+
+    if (document.body) {
+        setTimeout(mountModal, 120);
+    } else {
+        window.addEventListener('DOMContentLoaded', () => setTimeout(mountModal, 120), { once: true });
+    }
+};
+
+window.acceptReturnWarmupFromModal = function() {
+    let ov = document.getElementById('sl-return-protocol-overlay');
+    if (ov) ov.remove();
+    if (typeof switchTab === 'function') switchTab('routine', 0);
+    if (typeof startReturnWarmupMission === 'function') {
+        startReturnWarmupMission();
+    } else if (p) {
+        p.returnWarmup = {
+            day: getBiologicalDayStr(),
+            active: true,
+            startedAt: Date.now(),
+            done: false
+        };
+        saveData();
+        if (typeof renderRoutine === 'function') renderRoutine();
+    }
+};
+
+window.closeReturnProtocolModalClean = function() {
+    let ov = document.getElementById('sl-return-protocol-overlay');
+    if (ov) ov.remove();
+    if (typeof systemNotify === 'function') {
+        systemNotify("[RECALIBRACIÓN COMPLETADA]: Receptáculo sincronizado al 100%. ¡Bienvenido de regreso, Monarca!", "info");
+    }
+};
+
 function checkDaily(forcedDayStr = null) {
     let evalDayStr = forcedDayStr || getBiologicalDayStr();
 
     if (p.lastLogin !== evalDayStr) {
-        let yestDay = new Date(p.lastLogin).getDay();
+        let dLast = p.lastLogin ? new Date(p.lastLogin) : null;
+        let dCur = new Date(evalDayStr);
+        let daysAbsent = 1;
+        if (dLast && !isNaN(dLast.getTime()) && !isNaN(dCur.getTime())) {
+            dLast.setHours(12, 0, 0, 0);
+            dCur.setHours(12, 0, 0, 0);
+            daysAbsent = Math.max(1, Math.round((dCur.getTime() - dLast.getTime()) / 86400000));
+        }
+
+        let yestDay = dLast && !isNaN(dLast.getTime()) ? dLast.getDay() : new Date().getDay();
         let maxH = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
         let maxM = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
 
-        p.hp = Math.max(1, maxH);
-        p.sp = 100;
-        p.arcticShield = 0;
-        p.sleepingUntilMorning = null;
-        p.sleepModeActivatedAt = null;
-        p.sleepActiveUsageSecs = 0;
-        p.nightPassActive = null;
-
-        if (p.titles && p.titles.some(t => t.id === "t_demon_hunter")) {
-            p.hp = Math.min(maxH, p.hp + 5);
-        }
-
-             const recordStreakDay = (dayKey, status) => {
+        const recordStreakDay = (dayKey, status) => {
+            if (!dayKey) return;
             if (!Array.isArray(p.streakHistory)) p.streakHistory = [];
             let existing = p.streakHistory.find(d => d.day === dayKey);
             if (existing) existing.status = status;
@@ -693,108 +789,171 @@ function checkDaily(forcedDayStr = null) {
             if (p.streakHistory.length > 14) p.streakHistory = p.streakHistory.slice(-14);
         };
 
-        if (typeof getTodayMissions === "function") {
-            let expMissions = getTodayMissions(yestDay).length + 1;
-            let compMissions = (p.completedToday ? p.completedToday.length : 0) + (p.studyCompletedToday ? 1 : 0);
-            let missed = Math.max(0, expMissions - compMissions);
+        // PROTOCOLO DE RETORNO TRAS AUSENCIA (2 o más días sin abrir la app)
+        if (daysAbsent >= 2) {
+            p.hp = Math.max(1, maxH);
+            p.sp = 100;
+            p.arcticShield = 0;
+            p.penaltyActive = false;
+            p.deathSource = null;
+            if (document.body) document.body.classList.remove('penalty-active');
+            let dmgOv = document.getElementById('damage-overlay');
+            if (dmgOv) dmgOv.style.display = 'none';
 
-            if (missed === 0 && expMissions > 0) {
-                p.perfectDays++;
-                recordStreakDay(p.lastLogin, 'perfect');
-                if (p.contractActive === p.lastLogin) {
+            p.sleepingUntilMorning = null;
+            p.sleepModeActivatedAt = null;
+            p.sleepActiveUsageSecs = 0;
+            p.nightPassActive = null;
+            p.sleepDebt = false;
+            p.lateNightSevereDebt = false;
+            p.sleepCheatNextMorning = false;
+            p.earlySleepBonusPending = false;
+
+            p.perfectDays = 0;
+            p.contractActive = null;
+            p.streakShieldActive = null;
+            p.vigilProtectedDay = null;
+            recordStreakDay(p.lastLogin, 'missed');
+
+            p.returnWarmup = {
+                day: evalDayStr,
+                active: false,
+                startedAt: null,
+                done: false
+            };
+
+            openReturnProtocolModal(daysAbsent);
+        } else {
+            // TRANSICIÓN NORMAL DE 1 DÍA
+            let sleptCleanlyBeforeCurfew = (p.sleepingUntilMorning === p.lastLogin && !p.sleepDebt && !p.lateNightSevereDebt && !p.sleepCheatNextMorning);
+            let honestFailedCount = (p.failedTodayDay === p.lastLogin && Array.isArray(p.failedToday)) ? p.failedToday.length : 0;
+
+            p.hp = Math.max(1, maxH);
+            p.sp = 100;
+            p.arcticShield = 0;
+            p.sleepingUntilMorning = null;
+            p.sleepModeActivatedAt = null;
+            p.sleepActiveUsageSecs = 0;
+            p.nightPassActive = null;
+
+            if (p.titles && p.titles.some(t => t.id === "t_demon_hunter")) {
+                p.hp = Math.min(maxH, p.hp + 5);
+            }
+
+            if (typeof getTodayMissions === "function") {
+                let expMissions = getTodayMissions(yestDay).length + 1;
+                let compMissions = (p.completedToday ? p.completedToday.length : 0) + (p.studyCompletedToday ? 1 : 0);
+                let missed = Math.max(0, expMissions - compMissions);
+
+                if (missed === 0 && expMissions > 0) {
+                    p.perfectDays++;
+                    recordStreakDay(p.lastLogin, 'perfect');
+                    if (p.contractActive === p.lastLogin) {
+                        p.contractActive = null;
+                        p.gold += 250;
+                        p.crystals = (p.crystals || 0) + 2;
+                        if (typeof systemNotify === "function") systemNotify("¡Contrato de Sangre cumplido al cierre del día! +250 G y +2 CM.", "gold");
+                    }
+                    if (typeof systemNotify === "function") systemNotify(`Racha Perfecta: ${p.perfectDays} días invicto.`, "gold");
+                } else if (p.streakShieldActive === p.lastLogin || p.vigilProtectedDay === p.lastLogin) {
+                    let wasVigil = (p.vigilProtectedDay === p.lastLogin);
+                    p.streakShieldActive = null;
+                    p.vigilProtectedDay = null;
                     p.contractActive = null;
-                    p.gold += 250;
-                    p.crystals = (p.crystals || 0) + 2;
-                    if (typeof systemNotify === "function") systemNotify("¡Contrato de Sangre cumplido al cierre del día! +250 G y +2 CM.", "gold");
-                }
-                if (typeof systemNotify === "function") systemNotify(`Racha Perfecta: ${p.perfectDays} días invicto.`, "gold");
-            } else if (p.streakShieldActive === p.lastLogin || p.vigilProtectedDay === p.lastLogin) {
-                let wasVigil = (p.vigilProtectedDay === p.lastLogin);
-                p.streakShieldActive = null;
-                p.vigilProtectedDay = null;
-                p.contractActive = null;
-                recordStreakDay(p.lastLogin, 'protected');
-                if (typeof systemNotify === "function") {
-                    systemNotify(wasVigil
-                        ? "Pase de Desvelo completado: Tu Racha Perfecta fue resguardada tras tu regreso nocturno."
-                        : "Decreto de Soberanía consumido: Tu Racha Perfecta fue protegida anoche sin recibir daño.", "gold");
-                }
-            } else {
-                recordStreakDay(p.lastLogin, 'missed');
-                if (p.contractActive === p.lastLogin) {
-                    p.contractActive = null;
-                    p.hp -= 50;
-                    if (typeof systemNotify === "function") systemNotify("Violación del Contrato de Sangre del Arquitecto: -50 HP.", "danger");
-                }
-
-                if (missed > 0) {
-                    let hpPen = missed * 20;
-                    let spPen = Math.min(70, missed * 15);
-                    let goldPen = Math.floor((p.gold || 0) * Math.min(0.60, missed * 0.15));
-                    let mpPen = Math.floor((p.mp || 0) * Math.min(0.75, missed * 0.20));
-
-                    p.hp = +(p.hp - hpPen).toFixed(1);
-                    p.sp = Math.max(20, p.sp - spPen);
-                    loseGold(goldPen);
-                    p.mp = Math.max(0, (p.mp || 0) - mpPen);
-
+                    recordStreakDay(p.lastLogin, 'protected');
                     if (typeof systemNotify === "function") {
-                        systemNotify(`CASTIGO POR INCUMPLIMIENTO (${missed} misión/es fallida/s): -${hpPen} HP, +${spPen} Fatiga, -${goldPen} G y -${mpPen} MP.`, "danger");
+                        systemNotify(wasVigil
+                            ? "Pase de Desvelo completado: Tu Racha Perfecta fue resguardada tras tu regreso nocturno."
+                            : "Decreto de Soberanía consumido: Tu Racha Perfecta fue protegida anoche sin recibir daño.", "gold");
+                    }
+                } else {
+                    recordStreakDay(p.lastLogin, 'missed');
+                    if (p.contractActive === p.lastLogin) {
+                        p.contractActive = null;
+                        p.hp -= 50;
+                        if (typeof systemNotify === "function") systemNotify("Violación del Contrato de Sangre del Arquitecto: -50 HP.", "danger");
+                    }
+
+                    let unsettledMissed = sleptCleanlyBeforeCurfew ? 0 : Math.max(0, missed - honestFailedCount);
+
+                    if (unsettledMissed > 0) {
+                        let hpPen = unsettledMissed * 20;
+                        let spPen = Math.min(70, unsettledMissed * 15);
+                        let goldPen = Math.floor((p.gold || 0) * Math.min(0.60, unsettledMissed * 0.15));
+                        let mpPen = Math.floor((p.mp || 0) * Math.min(0.75, unsettledMissed * 0.20));
+
+                        p.hp = +(p.hp - hpPen).toFixed(1);
+                        p.sp = Math.max(20, p.sp - spPen);
+                        loseGold(goldPen);
+                        p.mp = Math.max(0, (p.mp || 0) - mpPen);
+
+                        if (typeof systemNotify === "function") {
+                            systemNotify(`CASTIGO POR INCUMPLIMIENTO (${unsettledMissed} misión/es abandonada/s): -${hpPen} HP, +${spPen} Fatiga, -${goldPen} G y -${mpPen} MP.`, "danger");
+                        }
+                    } else if (sleptCleanlyBeforeCurfew && missed > 0) {
+                        if (typeof systemNotify === "function") {
+                            systemNotify("Hibernación temprana respetada: Racha reiniciada por objetivos pendientes, pero amaneces con 0 daño vital ni pérdida de Oro.", "info");
+                        }
+                    }
+
+                    p.perfectDays = 0;
+                    if (p.hp <= 0) {
+                        p.hp = 0;
+                        triggerDeath("Colapso vital por incumplimiento de las misiones diarias obligatorias.", "routine");
                     }
                 }
+            }
 
-                p.perfectDays = 0;
-                if (p.hp <= 0) {
-                    p.hp = 0;
-                    triggerDeath("Colapso vital por incumplimiento de las misiones diarias obligatorias.", "routine");
+            if (!p.penaltyActive) {
+                if (p.sleepCheatNextMorning) {
+                    p.sleepCheatNextMorning = false;
+                    p.sleepDebt = false;
+                    p.lateNightSevereDebt = false;
+                    p.earlySleepBonusPending = false;
+                    p.hp = Math.max(10, Math.floor(p.hp * 0.25));
+                    p.sp = 15;
+                    p.mp = Math.floor((p.mp || 0) * 0.20);
+                    let cheatGoldLoss = Math.floor((p.gold || 0) * 0.25);
+                    loseGold(cheatGoldLoss);
+                    if (typeof systemNotify === "function") {
+                        systemNotify(`RESACA DOBLE POR ENGAÑO (x2): Amaneces con ${p.hp} HP, 85 de Fatiga, -80% MP y -${cheatGoldLoss} G.`, "danger");
+                    }
+                } else if (p.sleepDebt || p.lateNightSevereDebt) {
+                    let isSevere = !!p.lateNightSevereDebt;
+                    let hasSteelTitle = p.titles && p.titles.some(t => t.id === "t_adversity");
+                    let hpFactor = isSevere ? (hasSteelTitle ? 0.40 : 0.30) : (hasSteelTitle ? 0.60 : 0.45);
+                    let spFloor  = isSevere ? 20 : (hasSteelTitle ? 50 : 35);
+                    let mpFactor = isSevere ? 0.25 : 0.45;
+                    let goldTax  = Math.floor((p.gold || 0) * (isSevere ? 0.20 : 0.10));
+
+                    p.hp = Math.max(10, Math.floor(p.hp * hpFactor));
+                    p.sp = Math.min(p.sp, spFloor);
+                    p.mp = Math.floor((p.mp || 0) * mpFactor);
+                    p.gold = Math.max(0, (p.gold || 0) - goldTax);
+                    p.sleepDebt = false;
+                    p.lateNightSevereDebt = false;
+                    p.earlySleepBonusPending = false;
+                    if (typeof systemNotify === "function") {
+                        systemNotify(`RESACA DEL SISTEMA${isSevere ? ' (DESVELO PASADAS LAS 11:00 PM)' : ''}: Amaneces con ${p.hp} HP, ${100 - p.sp} de Fatiga, -${Math.round((1 - mpFactor) * 100)}% MP y -${goldTax} G.`, "danger");
+                    }
+                } else if (p.earlySleepBonusPending) {
+                    p.earlySleepBonusPending = false;
+                    p.arcticShield = Math.min(800, (p.arcticShield || 0) + 35);
+                    p.mp = Math.min(maxM, (p.mp || 0) + 150);
+                    p.circadianXpBuffUntil = Date.now() + 3600000;
+                    if (typeof systemNotify === "function") {
+                        systemNotify("SINCRONIZACIÓN CIRCADIANA: Dormiste temprano. Amaneces con +35 Escudo, +150 MP y +10% EXP por 1 Hora.", "gold");
+                    }
                 }
             }
         }
 
-        if (!p.penaltyActive) {
-            if (p.sleepCheatNextMorning) {
-                p.sleepCheatNextMorning = false;
-                p.sleepDebt = false;
-                p.lateNightSevereDebt = false;
-                p.earlySleepBonusPending = false;
-                p.hp = Math.max(10, Math.floor(p.hp * 0.25));
-                p.sp = 15;
-                p.mp = Math.floor((p.mp || 0) * 0.20);
-                let cheatGoldLoss = Math.floor((p.gold || 0) * 0.25);
-                loseGold(cheatGoldLoss);
-                if (typeof systemNotify === "function") {
-                    systemNotify(`RESACA DOBLE POR ENGAÑO (x2): Amaneces con ${p.hp} HP, 85 de Fatiga, -80% MP y -${cheatGoldLoss} G.`, "danger");
-                }
-            } else if (p.sleepDebt || p.lateNightSevereDebt) {
-                let isSevere = !!p.lateNightSevereDebt;
-                let hasSteelTitle = p.titles && p.titles.some(t => t.id === "t_adversity");
-                let hpFactor = isSevere ? (hasSteelTitle ? 0.40 : 0.30) : (hasSteelTitle ? 0.60 : 0.45);
-                let spFloor  = isSevere ? 20 : (hasSteelTitle ? 50 : 35);
-                let mpFactor = isSevere ? 0.25 : 0.45;
-                let goldTax  = Math.floor((p.gold || 0) * (isSevere ? 0.20 : 0.10));
-
-                p.hp = Math.max(10, Math.floor(p.hp * hpFactor));
-                p.sp = Math.min(p.sp, spFloor);
-                p.mp = Math.floor((p.mp || 0) * mpFactor);
-                p.gold = Math.max(0, (p.gold || 0) - goldTax);
-                p.sleepDebt = false;
-                p.lateNightSevereDebt = false;
-                p.earlySleepBonusPending = false;
-                if (typeof systemNotify === "function") {
-                    systemNotify(`RESACA DEL SISTEMA${isSevere ? ' (DESVELO PASADAS LAS 11:00 PM)' : ''}: Amaneces con ${p.hp} HP, ${100 - p.sp} de Fatiga, -${Math.round((1 - mpFactor) * 100)}% MP y -${goldTax} G.`, "danger");
-                }
-            } else if (p.earlySleepBonusPending) {
-                p.earlySleepBonusPending = false;
-                p.arcticShield = Math.min(800, (p.arcticShield || 0) + 35);
-                p.mp = Math.min(maxM, (p.mp || 0) + 150);
-                p.circadianXpBuffUntil = Date.now() + 3600000;
-                if (typeof systemNotify === "function") {
-                    systemNotify("SINCRONIZACIÓN CIRCADIANA: Dormiste temprano. Amaneces con +35 Escudo, +150 MP y +10% EXP por 1 Hora.", "gold");
-                }
-            }
-        }
- 
         p.completedToday = [];
+        p.failedToday = [];
+        p.failedTodayDay = evalDayStr;
+        p.rankCToday = [];
+        p.rankCTodayDay = evalDayStr;
+        p.ironFailBlockDay = null;
         p.activeMissions = {};
         p.studyCompletedToday = false;
         p.lastLogin = evalDayStr;
@@ -1309,7 +1468,7 @@ window.openNightVigilModal = function() {
                             Autorización especial para noches en que regresas tarde y necesitas tiempo para cenar y ordenar hasta las <b>11:20 PM</b>:
                         </p>
                         <div style="text-align:left; background:rgba(16,4,34,0.92); border:1px solid #c084fc; padding:10px 12px; font-size:0.8em; color:#f3e8ff; line-height:1.5; margin-bottom:12px;">
-                            <div>• <b style="color:#39ff14;">PROTECCIÓN HASTA LAS 11:20 PM:</b> Congela el sangrado de las 9:20 PM y la corrosión de las 10:00 PM hasta las 11:20 PM.</div>
+                            <div>• <b style="color:#39ff14;">PROTECCIÓN HASTA LAS 11:20 PM:</b> Extiende el toque de queda de las 10:00 PM hasta las 11:20 PM con cero desangrado.</div>
                             <div>• <b style="color:#00e5ff;">MISIONES AL 100%:</b> Te permite sellar misiones antes de las 11:20 PM cobrando 100% EXP y Oro.</div>
                             <div>• <b style="color:#f0abfc;">SIN RESACA SI DUERMES A TIEMPO:</b> Activa el Modo Hibernación antes de las 11:20 PM para amanecer con 0 Resaca y Racha intacta.</div>
                         </div>
@@ -1384,8 +1543,8 @@ function activateNightSleepMode() {
     let bioDayStr = getBiologicalDayStr(now);
     let curMinAct = h * 60 + m;
 
-    if (curMinAct >= 270 && curMinAct < 1200) {
-        systemNotify("El Modo Hibernación Nocturna solo puede activarse a partir de las 8:00 PM y hasta las 4:30 AM.", "info");
+    if (curMinAct >= 270 && curMinAct < 1140) {
+        systemNotify("El Modo Hibernación Nocturna puede activarse a partir de las 7:00 PM y hasta las 4:30 AM.", "info");
         return;
     }
 
@@ -1394,10 +1553,7 @@ function activateNightSleepMode() {
     p.sleepActiveUsageSecs = 0;
 
     let minsNow = (h < 5 ? h + 24 : h) * 60 + m;
-    let effectiveCurfewMins = 22 * 60; // 10:00 PM límite normal para dormir sin resaca
-    if (p.tankCurfewDelayDay === bioDayStr) effectiveCurfewMins += 45;
-    if (p.nightPassActive === bioDayStr || p.movieNightCurfewDay === bioDayStr) effectiveCurfewMins = 23 * 60 + 20; // 11:20 PM con pase
-    if (isMercyActive()) effectiveCurfewMins = 26 * 60;
+    let effectiveCurfewMins = getEffectiveCurfewMins(bioDayStr);
 
     if (minsNow <= (21 * 60 + 30)) {
         p.earlySleepBonusPending = true;
@@ -1408,7 +1564,7 @@ function activateNightSleepMode() {
         p.lateNightSevereDebt = false;
     } else {
         p.sleepDebt = true;
-        if (minsNow >= 23 * 60) p.lateNightSevereDebt = true;
+        if (minsNow >= Math.max(23 * 60, effectiveCurfewMins)) p.lateNightSevereDebt = true;
     }
 
     saveData();
@@ -1417,8 +1573,8 @@ function activateNightSleepMode() {
     if (typeof renderStatusRadarProfile === "function") renderStatusRadarProfile();
 
     let debtWarning = p.sleepDebt
-        ? " (Activaste Hibernación tarde: el drenaje se congela ahora, pero mañana sufrirás Resaca por desvelo)."
-        : " (Tienes 10 minutos de gracia para apagar la pantalla; si sigues usando el Sistema se revocará con castigo x2).";
+        ? " (Activaste Hibernación tras el toque de queda: el drenaje se congela ahora, pero mañana sufrirás Resaca por desvelo)."
+        : " (Desangrado nocturno congelado aunque queden misiones pendientes. Tienes 10 min para apagar pantalla).";
     systemNotify("MODO HIBERNACIÓN ACTIVADO: Signos vitales congelados hasta las 4:30 AM" + debtWarning, "purple");
 }
 
@@ -1427,12 +1583,12 @@ function wakeUpFromSleepMode(confirmed = false) {
     let now = new Date();
     let h = now.getHours();
     let curMinWake = h * 60 + now.getMinutes();
-    if (!confirmed && (curMinWake < 270 || curMinWake >= 1200)) {
+    if (!confirmed && (curMinWake < 270 || curMinWake >= 1140)) {
         if (typeof openSystemConfirmModal === 'function') {
             openSystemConfirmModal(
                 'ADVERTENCIA',
                 '[ PROTOCOLO NOCTURNO ACTIVO ]',
-                'Aún es horario nocturno. Si rompes tu <b>Modo Hibernación</b> ahora, perderás la protección y comenzará el desangrado continuo.<br><br>¿Despertar de todos modos?',
+                'Aún es horario nocturno. Si rompes tu <b>Modo Hibernación</b> ahora, perderás la protección contra el toque de queda.<br><br>¿Despertar de todos modos?',
                 'DESPERTAR',
                 () => wakeUpFromSleepMode(true),
                 'danger'
@@ -1535,47 +1691,32 @@ function evaluateNightCurfew(isClockJump = false) {
 
     if (isNightVigilActiveNow(now) || (p.stealthModeUntil && nowMs < p.stealthModeUntil)) {
         _lastBleedStepMs = 0;
+        window._nightBleedMpPerMin = 0;
         return;
     }
 
-    let startBleedMins = 21 * 60 + 20; // 9:20 PM
-    if (p.tankCurfewDelayDay === bioDayStr) startBleedMins += 45;
-    if (p.nightPassActive === bioDayStr || p.movieNightCurfewDay === bioDayStr) startBleedMins = 23 * 60 + 20;
-    if (isMercyActive()) startBleedMins = 26 * 60;
+    // Desangrado nocturno 100% separado de misiones pendientes: solo castiga el DESVELO tras las 10:00 PM (o toque de queda vigente)
+    let activeCurfewMins = getEffectiveCurfewMins(bioDayStr);
 
-        if (continuousMins < startBleedMins) {
+    if (continuousMins < activeCurfewMins) {
         _lastBleedStepMs = 0;
         window._nightBleedMpPerMin = 0;
         return;
     }
 
     let cheatMult = (p.sleepCheatDoubleDay === bioDayStr) ? 2 : 1;
-    let todayMissions = (typeof getTodayMissions === "function") ? getTodayMissions() : [];
-    let completedArr = Array.isArray(p.completedToday) ? p.completedToday : [];
-    let missedCount = Math.max(0, todayMissions.filter(ms => !completedArr.includes(ms.id)).length) + (p.studyCompletedToday ? 0 : 1);
-
-    let curfew10PM = (p.nightPassActive === bioDayStr || p.movieNightCurfewDay === bioDayStr)
-        ? (23 * 60 + 20)
-        : (22 * 60);
-
-    if (continuousMins < curfew10PM && missedCount <= 0) {
-        _lastBleedStepMs = 0;
-        return;
-    }
 
     if (p._bleedPenalty915Day !== bioDayStr) {
         p._bleedPenalty915Day = bioDayStr;
         saveData();
         if (typeof renderRoutine === "function") renderRoutine();
         if (typeof systemNotify === "function") {
-            systemNotify(missedCount > 0
-                ? `[9:20 PM // MISIONES SALTADAS]: Tienes ${missedCount} objetivo(s) con [X]. Ha iniciado el desangrado continuo de HP, Fatiga, MP y Oro.`
-                : `[10:00 PM // TOQUE DE QUEDA]: Sigues despierto fuera de horario. Ha iniciado el desangrado continuo por desvelo.`, "danger");
+            systemNotify(`[TOQUE DE QUEDA NOCTURNO]: Sigues despierto fuera de horario. Ha iniciado el desangrado continuo por desvelo; presiona TERMINAR DÍA para dormir.`, "danger");
         }
     }
 
-    if (continuousMins >= curfew10PM) p.sleepDebt = true;
-    if (continuousMins >= 23 * 60) p.lateNightSevereDebt = true;
+    p.sleepDebt = true;
+    if (continuousMins >= Math.max(23 * 60, activeCurfewMins)) p.lateNightSevereDebt = true;
 
     let tankObj = (p.shadowArmy && p.shadowArmy.tank) ? p.shadowArmy.tank : null;
     let tankReady = p.equippedShadows && p.equippedShadows.includes('tank') && tankObj && (!tankObj.cooldownUntil || nowMs > tankObj.cooldownUntil) && (tankObj.usesLeft > 0);
@@ -1596,22 +1737,18 @@ function evaluateNightCurfew(isClockJump = false) {
     let maxHealth = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
     let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
 
-    let isPast10PM = (continuousMins >= curfew10PM);
     let isPast11PM = (continuousMins >= 23 * 60);
     let isPastMidnight = (continuousMins >= 24 * 60);
 
-    // Drenaje continuo por segundo calibrado para agotar la barra entre las 11:00 PM y las 12:00 AM
+    // Drenaje continuo por segundo calibrado para castigar el desvelo (10:00 PM -> 11:00 PM -> 12:00 AM+)
     let hpPerSec = isPastMidnight
         ? (maxHealth / 600)
-        : (isPast11PM ? (maxHealth / 1500) : (isPast10PM ? (maxHealth / 4200) : (maxHealth / 6000)));
-    let spPerSec = isPastMidnight ? 0.08 : (isPast11PM ? 0.035 : (isPast10PM ? 0.018 : 0.012));
+        : (isPast11PM ? (maxHealth / 1500) : (maxHealth / 4200));
+    let spPerSec = isPastMidnight ? 0.08 : (isPast11PM ? 0.035 : 0.018);
     let mpPerSec = isPastMidnight
         ? (maxMP / 480)
-        : (isPast11PM ? (maxMP / 1200) : (isPast10PM ? (maxMP / 2800) : (maxMP / 4200)));
+        : (isPast11PM ? (maxMP / 1200) : (maxMP / 2800));
 
-    if (missedCount > 0) {
-        hpPerSec *= (1 + Math.min(0.60, missedCount * 0.08));
-    }
     if (tankReady) hpPerSec *= 0.45;
     if (p.cryoBuffUntil && nowMs < p.cryoBuffUntil) hpPerSec *= 0.5;
 
@@ -1627,7 +1764,7 @@ function evaluateNightCurfew(isClockJump = false) {
     p.mp = Math.max(0, +(Math.max(0, p.mp || 0) - mpLoss).toFixed(2));
 
     if (!tankReady && p.gold > 0) {
-        let goldRatePerSec = isPastMidnight ? 0.35 : (isPast11PM ? 0.18 : (isPast10PM ? 0.08 : 0.04));
+        let goldRatePerSec = isPastMidnight ? 0.35 : (isPast11PM ? 0.18 : 0.08);
         _goldBleedCarry += goldRatePerSec * dt * cheatMult;
         if (_goldBleedCarry >= 1) {
             let gDrop = Math.floor(_goldBleedCarry);
@@ -1694,7 +1831,8 @@ function systemTick() {
 
     let maxHealth = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
     let curTotalMins = h * 60 + m;
-    let isNightBleed = ((h === 21 && m >= 20) || h >= 22 || curTotalMins < 270) && !isNightVigilActiveNow(now) && !isSleepingNow(now);
+    let contMinsTick = (h < 5 ? h + 24 : h) * 60 + m;
+    let isNightBleed = ((curTotalMins >= 1200 || curTotalMins < 270) && contMinsTick >= getEffectiveCurfewMins(bioDayStr)) && !isNightVigilActiveNow(now) && !isSleepingNow(now);
 
     if (!p.penaltyActive && !isNightBleed && p.hp < maxHealth) {
         let longLvl = (p.hunterSkills && p.hunterSkills.longevity) ? p.hunterSkills.longevity.lvl : 1;
@@ -2578,7 +2716,7 @@ const ARC_PROTOCOLS_INFO = [
     { id: "arc_05", title: "05 // Sintonizador de Los Chorros", desc: "Al desplegar una misión de Tráfico (0.5% prob.), tu próximo Portal de Mazmorra no consumirá llave." },
     { id: "arc_06", title: "06 // Frecuencia Perdida del Sonar", desc: "Al reescanear el Sonar de Mazmorras (0.5% prob.), interceptas un desvío de fondos de la Asociación (+75 G)." },
     { id: "arc_07", title: "07 // Piedad del Arquitecto", desc: "Acumular 3 fallos seguidos al intentar extraer sombras condensa automáticamente +2 Cristales de Maná." },
-    { id: "arc_08", title: "08 // Sincronización Prismática", desc: "Al lograr un Corte Crítico Perfecto (0.3% prob.), tu barra de EXP se vuelve arcoíris y ganas EXP x1.5 por 1 Hora." },
+    { id: "arc_08", title: "08 // Sincronización Prismática", desc: "Al lograr un Sello Crítico en Rango S (0.3% prob.), tu barra de EXP se vuelve arcoíris y ganas EXP x1.5 por 1 Hora." },
     { id: "arc_09", title: "09 // Sinapsis Acelerada", desc: "Al sellar una sesión de Estudio/Focus (0.5% prob.), tu barra de SP brilla en dorado y las misiones cuestan 0 SP por 1 Hora." },
     { id: "arc_10", title: "10 // Protocolo Eclipse", desc: "Al recibir un golpe mortal en Mazmorra (1% prob., 1 vez), el colapso se cancela dejándote en 50 HP con +20% Evasión y EXP x2.5." },
     { id: "arc_11", title: "11 // Pulso del Arquitecto", desc: "Tocar 75 veces la barra de mensajes del Sistema en un mismo día abre la Tesorería por 1 Hora (100% de Oro íntegro)." },
@@ -3253,7 +3391,13 @@ function triggerPhaseValidation() {
 
         let agiBonusMs = Math.min(850, Math.floor(((p.stats ? p.stats.agi : 1) - 1) * 90));
         let levelPenaltyMs = Math.min(450, underLvlGap * 12);
-        let parryWindowMs = Math.max(750, 1300 + agiBonusMs - levelPenaltyMs);
+        let equipParryBonusMs = 0;
+        if (_hasEq("eq_w_kim")) equipParryBonusMs += 250;
+        if (_hasEq("eq_g_high")) equipParryBonusMs += 300;
+        if (_hasEq("eq_w_baruka")) equipParryBonusMs += 400;
+        if (p.adrenalineDodgeUntil && Date.now() < p.adrenalineDodgeUntil) equipParryBonusMs += 250;
+        let buffParryBonusMs = (p.parryWindowBuffUntil && Date.now() < p.parryWindowBuffUntil) ? (p.parryWindowBuffMs || 300) : 0;
+        let parryWindowMs = Math.max(750, 1300 + agiBonusMs + equipParryBonusMs + buffParryBonusMs - levelPenaltyMs);
         bossParryWindowUntil = Date.now() + parryWindowMs;
         let parryBtn = document.getElementById('btn-clash-parry');
         if (parryBtn) {

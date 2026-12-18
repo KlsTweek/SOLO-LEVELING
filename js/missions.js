@@ -87,9 +87,11 @@ window.incrementHydrationGlass = function() {
 
 function syncMissingMissionsWithSW() {
     if (!p || !('serviceWorker' in navigator)) return;
+    let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
     let list = getTodayMissions();
     let done = Array.isArray(p.completedToday) ? p.completedToday : [];
-    let missingTitles = list.filter(m => !done.includes(m.id)).map(m => m.title);
+    let failed = (p.failedTodayDay === todayKey && Array.isArray(p.failedToday)) ? p.failedToday : [];
+    let missingTitles = list.filter(m => !done.includes(m.id) && !failed.includes(m.id)).map(m => m.title);
     if (!p.studyCompletedToday) missingTitles.unshift('Repaso Cognitivo');
 
     navigator.serviceWorker.ready.then(reg => {
@@ -411,17 +413,14 @@ function renderRoutine() {
     let now = new Date();
     let h = now.getHours();
     let m = now.getMinutes();
-let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr(now) : now.toDateString();
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr(now) : now.toDateString();
     let isSleeping = (typeof isSleepingNow === "function") ? isSleepingNow(now) : (p.sleepingUntilMorning === currentDayStr);
     let isVigilActiveTonight = (typeof isNightVigilActiveNow === "function") ? isNightVigilActiveNow(now) : (p.nightPassActive === currentDayStr);
 
-        let continuousMins = (h < 5 ? h + 24 : h) * 60 + m;
-    let deadlineMins = 21 * 60 + 20; // 9:20 PM: Misiones incompletas pasan a X roja
-    if (p.tankCurfewDelayDay === currentDayStr) deadlineMins += 45;
-    if (p.nightPassActive === currentDayStr || p.movieNightCurfewDay === currentDayStr) deadlineMins = 23 * 60 + 20;
-    if (isMercyActive()) deadlineMins = 26 * 60;
+    let continuousMins = (h < 5 ? h + 24 : h) * 60 + m;
+    let curfewMins = (typeof getEffectiveCurfewMins === "function") ? getEffectiveCurfewMins(currentDayStr) : (22 * 60);
     let curMinRoutine = h * 60 + m;
-    let isPastDeadline = (continuousMins >= deadlineMins && !isSleeping && !isVigilActiveTonight && (curMinRoutine >= 1280 || curMinRoutine < 270));
+    let isCurfewBleedActive = (continuousMins >= curfewMins && !isSleeping && !isVigilActiveTonight && (curMinRoutine >= 1200 || curMinRoutine < 270));
 
     const svgCheckGreen = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #00e5ff);"><polyline points="20,6 9,17 4,12"/></svg>`;
     const svgCrossRed   = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff2a55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #ff2a55);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
@@ -447,6 +446,32 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
         </div>`;
     }
 
+    if (p.returnWarmup && p.returnWarmup.day === currentDayStr && !p.returnWarmup.done && p.returnWarmup.active) {
+        let wuSelected = (selectedRoutineMissionId === 'return_warmup');
+        let wuStarted = !!p.returnWarmup.startedAt;
+        let wuMins = wuStarted ? Math.min(5, Math.max(0, Math.floor((Date.now() - p.returnWarmup.startedAt) / 60000))) : 0;
+        let wuReady = wuStarted && ((Date.now() - p.returnWarmup.startedAt) >= 5 * 60000);
+        rowsHtml += `
+        <div class="sl-goal-row-item ${wuSelected ? 'active-goal-row' : ''} ${wuStarted ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('return_warmup')">
+            ${wuStarted ? '<span class="sl-active-mission-dot"></span>' : ''}
+            <div class="sl-goal-main-line">
+                <span class="sl-goal-name" style="color:#7dd3fc !important;">[OPCIONAL] Calentamiento de Retorno</span>
+                <div class="sl-goal-right">
+                    <span id="mission-live-timer-return_warmup">[${wuMins}/5m]</span>
+                    <div class="sl-goal-check-box" onclick="event.stopPropagation(); ${wuStarted ? 'finishReturnWarmupMission()' : 'startReturnWarmupMission()'}"></div>
+                </div>
+            </div>
+            ${wuSelected ? `
+            <div class="sl-goal-drawer" onclick="event.stopPropagation()">
+                <div style="margin-bottom:8px; color:#e0f2fe;">Dedica 5 minutos ligeros a estirar, hidratarte u ordenar tu espacio para recalibrar el Receptáculo (+100 XP • 100% opcional).</div>
+                ${wuStarted
+                    ? `<button class="btn btn-main" style="width:100%; padding:10px; margin-bottom:6px;" onclick="finishReturnWarmupMission()">${wuReady ? '[ RANGO S — RECLAMAR +100 XP ]' : `SELLAR CALENTAMIENTO (${wuMins}/5m)`}</button>`
+                    : `<button class="btn btn-main" style="width:100%; padding:10px; margin-bottom:6px;" onclick="startReturnWarmupMission()">INICIAR CALENTAMIENTO (5 MIN • +100 XP)</button>`}
+                <button class="btn" style="width:100%; padding:7px !important; font-size:0.72em !important; opacity:0.75;" onclick="dismissReturnWarmupMission()">Omitir calentamiento opcional</button>
+            </div>` : ''}
+        </div>`;
+    }
+
     if (p.activeEvent) {
         let evSelected = (selectedRoutineMissionId === 'daily_anomaly');
         rowsHtml += `
@@ -468,8 +493,8 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
 
     let studyDone = !!p.studyCompletedToday;
     let studySelected = (selectedRoutineMissionId === 'study_focus');
-    let studyBoxClass = studyDone ? 'checked-green' : (isPastDeadline ? 'failed-red' : '');
-    let studyBoxIcon  = studyDone ? svgCheckGreen : (isPastDeadline ? svgCrossRed : '');
+    let studyBoxClass = studyDone ? 'checked-green' : '';
+    let studyBoxIcon  = studyDone ? svgCheckGreen : '';
     rowsHtml += `
     <div class="sl-goal-row-item ${studySelected ? 'active-goal-row' : ''} ${studyDone ? 'goal-row-completed' : ''}" onclick="toggleMissionCardSelect('study_focus')">
         <div class="sl-goal-main-line">
@@ -491,6 +516,14 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
     let todayMissions = getTodayMissions();
     if (!p.completedToday) p.completedToday = [];
     if (!p.activeMissions) p.activeMissions = {};
+    if (p.failedTodayDay !== currentDayStr || !Array.isArray(p.failedToday)) {
+        p.failedTodayDay = currentDayStr;
+        p.failedToday = [];
+    }
+    if (p.rankCTodayDay !== currentDayStr || !Array.isArray(p.rankCToday)) {
+        p.rankCTodayDay = currentDayStr;
+        p.rankCToday = [];
+    }
     if (p.hydrationDay !== currentDayStr) {
         p.hydrationDay = currentDayStr;
         p.hydrationGlasses = 0;
@@ -498,7 +531,9 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
 
     todayMissions.forEach(m => {
         let isDone = p.completedToday.includes(m.id);
-        let isActive = !!p.activeMissions[m.id];
+        let isRankC = isDone && p.rankCToday.includes(m.id);
+        let isFailed = !isDone && p.failedToday.includes(m.id);
+        let isActive = !isDone && !isFailed && !!p.activeMissions[m.id];
         let isSelected = (selectedRoutineMissionId === m.id);
         let isTelemetry = isTelemetryMission(m);
         let isHydration = (m.id === 'm_hydration');
@@ -512,6 +547,10 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
         if (isHydration) {
             let gCount = isDone ? 8 : (p.hydrationGlasses || 0);
             bracketText = `[${gCount}/8]`;
+        } else if (isFailed) {
+            bracketText = `[FALLO]`;
+        } else if (isRankC) {
+            bracketText = `[RANGO C]`;
         } else if (isDone) {
             let lastRec = (p.telemetryLastToday && p.telemetryLastToday[m.id]) ? p.telemetryLastToday[m.id] : reqMins;
             bracketText = `[${lastRec}/${reqMins}m]`;
@@ -521,14 +560,14 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
             bracketText = `[0/${reqMins}m]`;
         }
 
-        let boxClass = isDone ? 'checked-green' : (isPastDeadline ? 'failed-red' : '');
-        let boxIcon  = isDone ? svgCheckGreen : (isPastDeadline ? svgCrossRed : '');
+        let boxClass = isDone ? 'checked-green' : (isFailed ? 'failed-red' : '');
+        let boxIcon  = isDone ? svgCheckGreen : (isFailed ? svgCrossRed : '');
         let quickCheckClick = '';
-        if (!isDone) {
+        if (!isDone && !isFailed) {
             if (isHydration) {
                 quickCheckClick = `incrementHydrationGlass()`;
             } else {
-                quickCheckClick = isActive ? `finishRoutineMission('${m.id}')` : `deployRoutineMission('${m.id}')`;
+                quickCheckClick = `finishRoutineMission('${m.id}')`;
             }
         }
 
@@ -536,13 +575,13 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
             _bracketFlipCache[`mission_${m.id}`] = bracketText;
         }
 
-                let isTransitAudioThis = (m.id.startsWith('sched_') && isActive && p.classAudioTransitMode);
+        let isTransitAudioThis = (m.id.startsWith('sched_') && isActive && p.classAudioTransitMode);
         let telemetryNote = isTelemetry
             ? `<div class="sl-telemetry-note" style="color:#bae6fd; margin-bottom:6px;">[Telemetría Adaptativa EMA: ~${reqMins}m]${isTransitAudioThis ? '<br><span style="color:#7dd3fc;">[ENLACE RADIAL EN MOTO ACTIVO • 0 CASTIGO POR DESERCIÓN]</span>' : ''}</div>`
             : '';
 
         let swapNextName = '';
-        if (isRotatableSub && !isDone && !isActive) {
+        if (isRotatableSub && !isDone && !isFailed && !isActive) {
             let nextSubId = ROTATABLE_SUB_IDS[(ROTATABLE_SUB_IDS.indexOf(m.id) + 1) % ROTATABLE_SUB_IDS.length];
             swapNextName = ROTATABLE_SUB_NAMES[nextSubId];
         }
@@ -554,7 +593,7 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
         let activePulseIndicator = isActive ? `<span class="sl-active-mission-dot"></span>` : '';
 
         rowsHtml += `
-        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isActive ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('${m.id}')">
+        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isFailed ? 'goal-row-failed' : ''} ${isActive ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('${m.id}')">
             ${activePulseIndicator}
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name">${m.title}</span>
@@ -576,22 +615,26 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
                 </div>
                 ${swapBtnHtml}
                 ${isDone
-                    ? `<div class="sl-mission-sealed-msg" style="color:#e0f2fe;">[Misión sellada en el registro de hoy]</div>`
-                    : (isHydration
-                        ? `<button class="btn" id="btn-hydration-glass" onclick="incrementHydrationGlass()">REGISTRAR VASO DE AGUA (${p.hydrationGlasses || 0}/8)</button>`
-                                                : (isActive
-                            ? `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassOledShield(true, '${m.id}', '${m.title.replace(/'/g, "\\'")}')">[ ESCUDO OLED: PONER EN BOLSILLO ]</button><button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassAudioTransitMode()">[ ENLACE RADIAL EN MOTO: ${p.classAudioTransitMode ? 'ACTIVO' : 'APAGADO'} ]</button>` : ''}${m.id === 'm_traffic_ida' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartArrivalHandoverModal()">[ RELEVO A TRABAJO / AJUSTAR HORA ]</button>` : ''}${m.id === 'm_work' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartWorkExitModal()">[ SALÍ DEL TRABAJO / AJUSTAR HORA ]</button>` : ''}<button class="btn" onclick="finishRoutineMission('${m.id}')">${isTelemetry ? 'FINALIZAR Y REGISTRAR TIEMPO REAL' : 'SELLAR MISIÓN (' + minsPassed + '/' + reqMins + 'm)'}</button>`
-                            : `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openRetroactiveClassStartModal('${m.id}')">[ YA LA ESCUCHABA EN RUTA (AJUSTAR HORA) ]</button>` : ''}<button class="btn" onclick="selectedRoutineMissionId=null; deployRoutineMission('${m.id}')">${isTelemetry ? 'INICIAR CRONÓMETRO REAL' : 'DESPLEGAR MISIÓN (' + reqMins + 'm)'}</button>`))}
+                    ? (isRankC
+                        ? `<div class="sl-mission-sealed-msg" style="color:#7dd3fc;">[Sellada en Rango C (Mínimo Viable) • Racha Perfecta protegida]</div>`
+                        : `<div class="sl-mission-sealed-msg" style="color:#e0f2fe;">[Misión sellada en Rango S en el registro de hoy]</div>`)
+                    : (isFailed
+                        ? `<div class="sl-mission-sealed-msg" style="color:#fda4af;">[Directiva cerrada como fallida hoy • Honestidad registrada]</div>`
+                        : (isHydration
+                            ? `<button class="btn" id="btn-hydration-glass" onclick="incrementHydrationGlass()">REGISTRAR VASO DE AGUA (${p.hydrationGlasses || 0}/8)</button>`
+                            : (isActive
+                                ? `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassOledShield(true, '${m.id}', '${m.title.replace(/'/g, "\\'")}')">[ ESCUDO OLED: PONER EN BOLSILLO ]</button><button class="btn btn-blue" style="margin-bottom:8px;" onclick="toggleClassAudioTransitMode()">[ ENLACE RADIAL EN MOTO: ${p.classAudioTransitMode ? 'ACTIVO' : 'APAGADO'} ]</button>` : ''}${m.id === 'm_traffic_ida' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartArrivalHandoverModal()">[ RELEVO A TRABAJO / AJUSTAR HORA ]</button>` : ''}${m.id === 'm_work' ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openSmartWorkExitModal()">[ SALÍ DEL TRABAJO / AJUSTAR HORA ]</button>` : ''}<button class="btn btn-main" onclick="finishRoutineMission('${m.id}')">${isTelemetry ? 'FINALIZAR Y REGISTRAR TIEMPO REAL' : 'EVALUAR / SELLAR MISIÓN (' + minsPassed + '/' + reqMins + 'm)'}</button>`
+                                : `${m.id.startsWith('sched_') ? `<button class="btn btn-blue" style="margin-bottom:8px;" onclick="openRetroactiveClassStartModal('${m.id}')">[ YA LA ESCUCHABA EN RUTA (AJUSTAR HORA) ]</button>` : ''}<button class="btn btn-main" style="margin-bottom:7px;" onclick="selectedRoutineMissionId=null; deployRoutineMission('${m.id}')">${isTelemetry ? 'INICIAR CRONÓMETRO REAL' : 'DESPLEGAR MISIÓN (' + reqMins + 'm)'}</button><button class="btn btn-blue" onclick="finishRoutineMission('${m.id}')">[ EVALUAR / SELLAR DIRECTO ]</button>`)))}
             </div>` : ''}
         </div>`;
     });
 
     syncMissingMissionsWithSW();
 
-    // Controles Nocturnos en Misiones: SOLO visibles desde las 8:00 PM (h >= 20 || h < 5), invisibles de día
+    // Controles Nocturnos en Misiones: visibles desde las 7:00 PM (curMinCtrls >= 1140 || curMinCtrls < 270) o si ya está hibernando
     let vigilLeft = (typeof ensureNightVigilQuota === "function") ? ensureNightVigilQuota() : 2;
-        let curMinCtrls = h * 60 + m;
-    let showNightControls = (curMinCtrls >= 1200 || curMinCtrls < 270);
+    let curMinCtrls = h * 60 + m;
+    let showNightControls = (isSleeping || curMinCtrls >= 1140 || curMinCtrls < 270);
 
     let sleepSectionHtml = '';
 
@@ -609,7 +652,7 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
             <div style="margin-bottom:8px; padding:7px 10px; background:rgba(45,6,20,0.45); border:1px solid #bae6fd; text-align:center; font-size:0.74em; color:#bae6fd;">
                 <b>PASE DE DESVELO EXPIRADO (11:20 PM)</b> — Activa Hibernación para dormir
             </div>`;
-        } else if (continuousMins < (23 * 60 + 20)) {
+        } else if (!isSleeping && continuousMins < (23 * 60 + 20) && (curMinCtrls >= 1200 || curMinCtrls < 270)) {
             vigilHtml = `
             <button class="btn btn-blue" style="width:100%; margin-bottom:8px; padding:9px !important; font-size:0.74em !important; border-color:#bae6fd !important;" onclick="openNightVigilModal()">
                 PASE NOCTURNO 11:20 (${vigilLeft}/2)
@@ -619,11 +662,11 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
         let hibernateHtml = isSleeping
             ? `<div style="padding:10px; background:rgba(16, 185, 129, 0.12); border:1px solid #bae6fd; text-align:center;">
                 <div style="color:#bae6fd; font-weight:700; font-size:0.86em; margin-bottom:4px;">MODO HIBERNACIÓN ACTIVO</div>
-                <div style="color:#bae6fd; font-size:0.74em; margin-bottom:8px;">Signos vitales y oro protegidos hasta las 4:30 AM.</div>
+                <div style="color:#bae6fd; font-size:0.74em; margin-bottom:8px;">Desangrado nocturno congelado hasta las 4:30 AM (sin exigir misiones pendientes).</div>
                 <button class="btn btn-blue" style="padding:5px 10px !important; font-size:0.68em !important;" onclick="wakeUpFromSleepMode()">Desbloquear antes de las 4:30 AM</button>
                </div>`
             : `<button class="btn btn-purple" style="width:100%; padding:11px !important; font-size:0.78em !important; border-color:#bae6fd !important;" onclick="activateNightSleepMode()">
-                TERMINAR DÍA
+                TERMINAR DÍA (MODO HIBERNACIÓN)
                </button>`;
 
         sleepSectionHtml = `<div style="margin:18px 16px 0 18px;">${vigilHtml}${hibernateHtml}</div>`;
@@ -646,7 +689,7 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
                     ${rowsHtml}
                 </div>
                 ${sleepSectionHtml}
-                <div class="sl-goal-warning-footer ${isPastDeadline ? 'bleed-active' : ''}"></div>
+                <div class="sl-goal-warning-footer ${isCurfewBleedActive ? 'bleed-active' : ''}"></div>
             </div>
         </div>
         <div class="sl-mech-rail bottom"></div>
@@ -655,7 +698,17 @@ let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalD
 
 
 function updateActiveMissionTimersInPlace() {
-    if (document.hidden || !p || p.penaltyActive || !p.activeMissions) return;
+    if (document.hidden || !p || p.penaltyActive) return;
+
+    if (p.returnWarmup && p.returnWarmup.active && p.returnWarmup.startedAt && !p.returnWarmup.done) {
+        let wuEl = document.getElementById('mission-live-timer-return_warmup');
+        if (wuEl) {
+            let wuM = Math.min(5, Math.max(0, Math.floor((Date.now() - p.returnWarmup.startedAt) / 60000)));
+            wuEl.textContent = `[${wuM}/5m]`;
+        }
+    }
+
+    if (!p.activeMissions) return;
     let todayList = getTodayMissions();
     let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
 
@@ -706,7 +759,7 @@ function scheduleMissionNativeReminders(m) {
     } else {
         let reqM = m.mins || 15;
         alerts = [
-            { delayMs: reqM * 60000, title: 'OBJETIVO COMPLETADO: ' + m.title.toUpperCase(), body: 'El tiempo requerido ha concluido. Regresa al Sistema para ejecutar el Corte Dimensional.', tag: 'sl-rem-' + m.id }
+            { delayMs: reqM * 60000, title: 'OBJETIVO COMPLETADO: ' + m.title.toUpperCase(), body: 'El tiempo requerido ha concluido. Regresa al Sistema para sellar tu directiva en Rango S.', tag: 'sl-rem-' + m.id }
         ];
     }
 
@@ -947,12 +1000,16 @@ window.executeSmartArrivalHandover = function(arrivalTs, silentFromNotif = false
     openSealModal({
         type: 'routine',
         id: 'm_traffic_ida',
+        title: mIda.title,
         xp: mIda.xp,
         gold: mIda.gold,
         stat: mIda.stat,
         timeCat: 'traffic',
         mins: routeMins,
         realMins: routeMins,
+        isTelemetry: true,
+        timerMet: true,
+        wasDeployed: true,
         honorNote: `Llegada a trabajo ${arrivalClockStr} (${routeMins}m ruta)`
     });
 };
@@ -1038,12 +1095,16 @@ window.executeSmartWorkExit = function(exitTs, silentFromNotif = false) {
     openSealModal({
         type: 'routine',
         id: 'm_work',
+        title: mWork.title,
         xp: mWork.xp,
         gold: mWork.gold,
         stat: mWork.stat,
         timeCat: 'work',
         mins: workMins,
         realMins: workMins,
+        isTelemetry: true,
+        timerMet: true,
+        wasDeployed: true,
         honorNote: `Jornada completada hasta ${exitStr} (${workMins}m)`
     });
 };
@@ -1211,12 +1272,16 @@ window.confirmCleanTelemetrySeal = function(id, chosenMins) {
     openSealModal({
         type: 'routine',
         id: m.id,
+        title: m.title,
         xp: m.xp,
         gold: m.gold,
         stat: m.stat,
         timeCat: m.timeCat,
         mins: chosenMins,
-        realMins: chosenMins
+        realMins: chosenMins,
+        isTelemetry: true,
+        timerMet: true,
+        wasDeployed: true
     });
 };
 
@@ -1252,6 +1317,51 @@ function initAcademicAntiClashGuard() {
     });
 }
 initAcademicAntiClashGuard();
+
+window.startReturnWarmupMission = function() {
+    if (!p) return;
+    let todayKey = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    p.returnWarmup = {
+        day: todayKey,
+        active: true,
+        startedAt: Date.now(),
+        done: false
+    };
+    selectedRoutineMissionId = null;
+    saveData();
+    renderRoutine();
+    if (typeof systemNotify === "function") {
+        systemNotify("[CALENTAMIENTO DE RETORNO INICIADO • 5 MIN]: Estira, hidrátate u ordena tu espacio. Al terminar reclama +100 XP.", "info");
+    }
+};
+
+window.finishReturnWarmupMission = function() {
+    if (!p || !p.returnWarmup || p.returnWarmup.done) return;
+    let elapsedMs = p.returnWarmup.startedAt ? (Date.now() - p.returnWarmup.startedAt) : 0;
+    if (elapsedMs < 5 * 60000) {
+        let secsLeft = Math.max(1, Math.ceil((5 * 60000 - elapsedMs) / 1000));
+        let minsLeft = Math.floor(secsLeft / 60);
+        let remS = secsLeft % 60;
+        systemNotify(`Calentamiento en progreso: faltan ${minsLeft}m ${remS}s para completar los 5 minutos (+100 XP) • 0 penalización.`, "info");
+        return;
+    }
+    openSealModal({
+        type: 'return_warmup',
+        title: 'Calentamiento de Recalibración (5 min)',
+        xp: 100,
+        gold: 0,
+        mins: 5,
+        timerMet: true
+    });
+};
+
+window.dismissReturnWarmupMission = function() {
+    if (!p || !p.returnWarmup) return;
+    p.returnWarmup.active = false;
+    selectedRoutineMissionId = null;
+    saveData();
+    renderRoutine();
+};
 
 function deployRoutineMission(id, skipRetroPrompt = false) {
     if (p.penaltyActive) {
@@ -1360,18 +1470,50 @@ function deployRoutineMission(id, skipRetroPrompt = false) {
 }
 
 function finishRoutineMission(id) {
+    if (!p || p.penaltyActive) {
+        if (p && p.penaltyActive && typeof systemNotify === "function") {
+            systemNotify("SISTEMA BLOQUEADO. Cumple tu supervivencia primero.", "danger");
+        }
+        return;
+    }
     let m = getTodayMissions().find(x => x.id === id);
-    if (!m || !p.activeMissions || !p.activeMissions[id]) return;
+    if (!m) return;
 
-       if (id === 'm_traffic_ida' && checkForgottenRouteHandover()) {
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    if (Array.isArray(p.completedToday) && p.completedToday.includes(id)) return;
+    if (p.failedTodayDay === currentDayStr && Array.isArray(p.failedToday) && p.failedToday.includes(id)) return;
+
+    let isTelemetry = isTelemetryMission(m);
+    let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
+    let wasDeployed = !!(p.activeMissions && p.activeMissions[id]);
+
+    // Caso 1: Intentó sellar sin haber iniciado el cronómetro (0 HP perdido -> Ojo de Kandiaru con 3 opciones)
+    if (!wasDeployed) {
+        let reqM = isTelemetry ? getTelemetryAverageMins(m.id, m.mins || 30) : Math.ceil((m.mins || 30) * agiFactor);
+        openSealModal({
+            type: 'routine',
+            id: m.id,
+            title: m.title,
+            xp: m.xp,
+            gold: m.gold,
+            stat: m.stat,
+            timeCat: m.timeCat,
+            mins: reqM,
+            realMins: reqM,
+            isTelemetry: isTelemetry,
+            timerMet: false,
+            wasDeployed: false,
+            elapsedMins: 0,
+            reqMins: reqM
+        });
+        return;
+    }
+
+    if (id === 'm_traffic_ida' && checkForgottenRouteHandover()) {
         return;
     }
     if (checkForgottenTelemetryHandover(m)) {
         return;
-    }
-        if (id.startsWith('sched_')) {
-        toggleClassOledShield(false);
-        p.classAudioTransitMode = false;
     }
 
     let now = Date.now();
@@ -1381,14 +1523,35 @@ function finishRoutineMission(id) {
         rawElapsedMs = 60000;
     }
     let elapsedMins = rawElapsedMs / 60000;
-    let isTelemetry = isTelemetryMission(m);
 
     if (isTelemetry) {
         if (elapsedMins < 1) {
-            systemNotify("El cronómetro de telemetría lleva menos de 1 minuto. Registra tu tiempo real al finalizar la actividad.", "info");
+            let avgFallback = getTelemetryAverageMins(m.id, m.mins || 30);
+            openSealModal({
+                type: 'routine',
+                id: m.id,
+                title: m.title,
+                xp: m.xp,
+                gold: m.gold,
+                stat: m.stat,
+                timeCat: m.timeCat,
+                mins: avgFallback,
+                realMins: avgFallback,
+                isTelemetry: true,
+                timerMet: false,
+                wasDeployed: true,
+                elapsedMins: 0,
+                reqMins: avgFallback
+            });
             return;
         }
-                let realMins = Math.max(1, Math.round(elapsedMins));
+
+        if (id.startsWith('sched_')) {
+            toggleClassOledShield(false);
+            p.classAudioTransitMode = false;
+        }
+
+        let realMins = Math.max(1, Math.round(elapsedMins));
         let prevAvg = getTelemetryAverageMins(m.id, realMins);
         let newAvg = recordAdaptiveTelemetry(m.id, realMins);
         if (m.id === 'm_traffic_ida') {
@@ -1403,37 +1566,43 @@ function finishRoutineMission(id) {
         openSealModal({
             type: 'routine',
             id: m.id,
+            title: m.title,
             xp: m.xp,
             gold: m.gold,
             stat: m.stat,
             timeCat: m.timeCat,
             mins: realMins,
-            realMins: realMins
+            realMins: realMins,
+            isTelemetry: true,
+            timerMet: true,
+            wasDeployed: true
         });
         return;
     }
 
-    let agiFactor = p.stats ? Math.max(0.75, 0.90 - ((p.stats.agi - 1) * 0.02)) : 0.90;
-    let requiredMins = (m.mins || 30) * ((p.ambrosiaHalfTimeUses && p.ambrosiaHalfTimeUses > 0) ? 0.50 : agiFactor);
+    let hasAmbrosia = !!(p.ambrosiaHalfTimeUses && p.ambrosiaHalfTimeUses > 0);
+    let requiredMins = (m.mins || 30) * (hasAmbrosia ? 0.50 : agiFactor);
     let beruBypass = (p.beruSpeedUntil && now < p.beruSpeedUntil) || (p._arcOverdriveUntil && now < p._arcOverdriveUntil);
 
+    // Caso 2: Intentó sellar antes de cumplir el cronómetro (0 HP perdido -> Ojo de Kandiaru con 3 opciones)
     if (!beruBypass && elapsedMins < requiredMins) {
-        let missing = Math.ceil(requiredMins - elapsedMins);
-        let penaltyDmg = (p.cryoBuffUntil && now < p.cryoBuffUntil) ? 2.5 : 5;
-        p.hp = Math.max(0, p.hp - penaltyDmg);
-        updateHUD();
-        saveData();
-        systemNotify(`Faltan ${missing} minutos para completar [${m.title}]. Penalización por prisa: -${penaltyDmg} HP.`, "danger");
-        if (p.hp <= 0 && typeof triggerDeath === "function") {
-            p.deathSource = 'routine';
-            triggerDeath("Colapso por intentar forzar sellos antes de tiempo.");
-        }
+        openSealModal({
+            type: 'routine',
+            id: m.id,
+            title: m.title,
+            xp: m.xp,
+            gold: m.gold,
+            stat: m.stat,
+            timeCat: m.timeCat,
+            mins: m.mins,
+            realMins: Math.max(1, Math.floor(elapsedMins)),
+            isTelemetry: false,
+            timerMet: false,
+            wasDeployed: true,
+            elapsedMins: Math.floor(elapsedMins),
+            reqMins: Math.ceil(requiredMins)
+        });
         return;
-    }
-
-    if (p.ambrosiaHalfTimeUses && p.ambrosiaHalfTimeUses > 0) {
-        p.ambrosiaHalfTimeUses--;
-        systemNotify(`Néctar de los Gobernantes aplicado: Misión validada al 50% del tiempo (${p.ambrosiaHalfTimeUses} usos restantes).`, "gold");
     }
 
     let realMinsWorked = Math.max(m.mins || 30, Math.floor(elapsedMins));
@@ -1447,12 +1616,17 @@ function finishRoutineMission(id) {
     openSealModal({
         type: 'routine',
         id: m.id,
+        title: m.title,
         xp: m.xp + bonusXP,
         gold: m.gold + bonusGold,
         stat: m.stat,
         timeCat: m.timeCat,
         mins: m.mins,
-        realMins: realMinsWorked
+        realMins: realMinsWorked,
+        isTelemetry: false,
+        timerMet: true,
+        wasDeployed: true,
+        usedAmbrosia: (hasAmbrosia && !beruBypass)
     });
 }
 
@@ -2004,9 +2178,11 @@ function actBoss(idx) {
 
     openSealModal({
         type: 'boss',
+        title: b.title || 'Amenaza Personal',
         idx: idx,
         xp: finalXp,
-        gold: finalGold
+        gold: finalGold,
+        timerMet: true
     });
 }
 
@@ -2405,13 +2581,19 @@ function renderSchedules() {
     listEl.innerHTML = html;
 }
 /* ==========================================================================
-   9. SINCRONIZADOR DEL PIE DE MISIÓN DIARIA Y DESANGRADO NOCTURNO (9:15 PM)
+   9. SINCRONIZADOR DEL PIE DE MISIÓN DIARIA Y DESANGRADO NOCTURNO (10:00 PM)
    ========================================================================== */
 window.openDailyQuestClearRewardModal = function() {
     if (!p) return;
     let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
     if (p.dailyClearRewardClaimedDay === currentDayStr) {
         return systemNotify("[Misión Diaria]: Ya reclamaste la recompensa de finalización de hoy.", "info");
+    }
+
+    let todayMissions = (typeof getTodayMissions === 'function') ? getTodayMissions() : [];
+    let rankCArr = (p.rankCTodayDay === currentDayStr && Array.isArray(p.rankCToday)) ? p.rankCToday : [];
+    if (todayMissions.some(m => rankCArr.includes(m.id))) {
+        return systemNotify("[Cofre Extra Rango S]: Tu Racha Perfecta está protegida hoy, pero el cofre extra requiere 100% de misiones en Rango S.", "info");
     }
 
     let cornerSVG = (typeof getBaroqueCornerSVG === "function") ? getBaroqueCornerSVG() : '';
@@ -2431,9 +2613,9 @@ window.openDailyQuestClearRewardModal = function() {
                         <div class="sl-excl-square">!</div>
                         <div class="sl-title-rect">RECOMPENSA DE MISIÓN</div>
                     </div>
-                    <div class="sl-holo-subbracket">[ MISIÓN DIARIA COMPLETADA AL 100% ]</div>
+                    <div class="sl-holo-subbracket">[ 100% RANGO S COMPLETADO ]</div>
                     <div style="color:#e0f2fe; font-size:0.88em; margin:12px 0;">
-                        Has cumplido todos los objetivos de hoy. Selecciona una de las siguientes recompensas del Sistema:
+                        Has cumplido todos los objetivos de hoy en Rango S. Selecciona tu cofre extra del Sistema:
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px;">
                         <button class="btn" style="width:100%; padding:11px;" onclick="claimDailyClearChoice(1)">
@@ -2495,29 +2677,32 @@ function syncDailyGoalFooterStatus() {
     const footerEl = document.querySelector('.sl-goal-warning-footer');
     if (!footerEl || typeof p === 'undefined' || !p) return;
 
-    let todayMissions = (typeof getTodayMissions === 'function') ? getTodayMissions() : [];
-    let completedArr = Array.isArray(p.completedToday) ? p.completedToday : [];
-    let totalCount = todayMissions.length;
-    let doneCount = todayMissions.filter(m => completedArr.includes(m.id)).length;
-    let allCompleted = (totalCount > 0 && doneCount >= totalCount && !!p.studyCompletedToday);
-
     let now = new Date();
     let h = now.getHours();
     let m = now.getMinutes();
     let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr(now) : now.toDateString();
+
+    let todayMissions = (typeof getTodayMissions === 'function') ? getTodayMissions() : [];
+    let completedArr = Array.isArray(p.completedToday) ? p.completedToday : [];
+    let rankCArr = (p.rankCTodayDay === currentDayStr && Array.isArray(p.rankCToday)) ? p.rankCToday : [];
+    let totalCount = todayMissions.length;
+    let doneCount = todayMissions.filter(ms => completedArr.includes(ms.id)).length;
+
+    let allProtectedForStreak = (totalCount > 0 && doneCount >= totalCount && !!p.studyCompletedToday);
+    let hasAnyRankC = todayMissions.some(ms => rankCArr.includes(ms.id));
+    let allRankSCompleted = (allProtectedForStreak && !hasAnyRankC);
+
     let isSleeping = (typeof isSleepingNow === "function") ? isSleepingNow(now) : (p.sleepingUntilMorning === currentDayStr);
     let isVigil = (typeof isNightVigilActiveNow === "function") ? isNightVigilActiveNow(now) : (p.nightPassActive === currentDayStr);
 
     let continuousMins = (h < 5 ? h + 24 : h) * 60 + m;
-    let deadlineMins = 21 * 60 + 20; // 9:20 PM: Inicio oficial de X rojas y desangrado
-    if (p.tankCurfewDelayDay === currentDayStr) deadlineMins += 45;
-    if (p.nightPassActive === currentDayStr || p.movieNightCurfewDay === currentDayStr) deadlineMins = 23 * 60 + 20;
-    if (typeof isMercyActive === "function" && isMercyActive()) deadlineMins = 26 * 60;
+    let curfewMins = (typeof getEffectiveCurfewMins === "function") ? getEffectiveCurfewMins(currentDayStr) : (22 * 60);
 
     let curMinFooter = h * 60 + m;
-    let isPastDeadline = (continuousMins >= deadlineMins && !isSleeping && !isVigil && (curMinFooter >= 1280 || curMinFooter < 270));
-    let isBleedTriggered = (!allCompleted && isPastDeadline) || (continuousMins >= 22 * 60 && !isSleeping && !isVigil);
-    let rewardPending = (allCompleted && p.dailyClearRewardClaimedDay !== currentDayStr);
+    let isNightWindow = (curMinFooter >= 1200 || curMinFooter < 270);
+    // El desangrado nocturno depende SOLO del desvelo (despierto tras el toque de queda sin Hibernación ni Vigilia)
+    let isBleedTriggered = (isNightWindow && continuousMins >= curfewMins && !isSleeping && !isVigil);
+    let rewardPending = (allRankSCompleted && p.dailyClearRewardClaimedDay !== currentDayStr);
 
     let warningTextHtml = '';
     let frameStateClass = '';
@@ -2525,25 +2710,39 @@ function syncDailyGoalFooterStatus() {
     let clickAttr = '';
     let pulseStyle = '';
 
-    if (allCompleted) {
+    const checkSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #00e5ff);"><polyline points="20 6 9 17 4 12"/></svg>`;
+    const crossSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff2a55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #ff2a55);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+    if (rewardPending) {
         footerEl.classList.remove('bleed-active');
-        warningTextHtml = rewardPending
-            ? `[Misión diaria completada: Toca el sello inferior para reclamar tu recompensa.]`
-            : `[Misión diaria: Todos los objetivos de hoy han sido completados.]`;
+        warningTextHtml = `[100% Rango S completado: Toca el sello inferior para reclamar tu cofre extra.]`;
         frameStateClass = 'all-done';
-        checkSvgHtml = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #00e5ff);"><polyline points="20 6 9 17 4 12"/></svg>`;
-        if (rewardPending) {
-            clickAttr = `onclick="openDailyQuestClearRewardModal()"`;
-            pulseStyle = `cursor:pointer; box-shadow:0 0 14px #00e5ff !important;`;
-        }
+        checkSvgHtml = checkSvg;
+        clickAttr = `onclick="openDailyQuestClearRewardModal()"`;
+        pulseStyle = `cursor:pointer; box-shadow:0 0 14px #00e5ff !important;`;
+    } else if (isSleeping) {
+        footerEl.classList.remove('bleed-active');
+        warningTextHtml = `[Modo Hibernación activo: Desangrado nocturno congelado hasta las 4:30 AM.]`;
+        frameStateClass = allProtectedForStreak ? 'all-done' : '';
+        checkSvgHtml = allProtectedForStreak ? checkSvg : '';
     } else if (isBleedTriggered) {
         footerEl.classList.add('bleed-active');
-        warningTextHtml = `Misión diaria: <b>Ha llegado el desangrado nocturno.</b>`;
+        warningTextHtml = `Toque de queda superado: <b>Desangrado nocturno por desvelo activo.</b> Presiona TERMINAR DÍA.`;
         frameStateClass = 'bleed-red';
-        checkSvgHtml = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff2a55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #ff2a55);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+        checkSvgHtml = crossSvg;
+    } else if (allRankSCompleted) {
+        footerEl.classList.remove('bleed-active');
+        warningTextHtml = `[Misión diaria: Todos los objetivos completados hoy en Rango S.]`;
+        frameStateClass = 'all-done';
+        checkSvgHtml = checkSvg;
+    } else if (allProtectedForStreak) {
+        footerEl.classList.remove('bleed-active');
+        warningTextHtml = `[Racha Perfecta protegida hoy • El cofre extra requiere 100% Rango S.]`;
+        frameStateClass = 'all-done';
+        checkSvgHtml = checkSvg;
     } else {
         footerEl.classList.remove('bleed-active');
-        warningTextHtml = `ADVERTENCIA: No completar la misión diaria<br>resultará en una <span style="color:#ff2a55; text-shadow:0 0 8px rgba(255,42,85,0.85);">penalización</span> apropiada.`;
+        warningTextHtml = `TOQUE DE QUEDA (10:00 PM): Presiona <span style="color:#7dd3fc;">TERMINAR DÍA</span> antes de dormir<br>para evitar el <span style="color:#ff2a55; text-shadow:0 0 8px rgba(255,42,85,0.85);">desangrado por desvelo</span>.`;
         frameStateClass = '';
         checkSvgHtml = '';
     }
@@ -2557,8 +2756,9 @@ function syncDailyGoalFooterStatus() {
         </div>
     `;
 
-    if (footerEl.getAttribute('data-sync-state') !== `${allCompleted}_${isBleedTriggered}_${rewardPending}`) {
-        footerEl.setAttribute('data-sync-state', `${allCompleted}_${isBleedTriggered}_${rewardPending}`);
+    const syncKey = `${allRankSCompleted}_${allProtectedForStreak}_${isSleeping}_${isBleedTriggered}_${rewardPending}`;
+    if (footerEl.getAttribute('data-sync-state') !== syncKey) {
+        footerEl.setAttribute('data-sync-state', syncKey);
         footerEl.innerHTML = nextHTML;
     }
 }

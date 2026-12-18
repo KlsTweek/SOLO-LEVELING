@@ -532,50 +532,77 @@
         </div>
     </div>
 
-    <!-- MODAL 1: CORTE DIMENSIONAL DE PRECISIÓN (NUEVO ANTI-TRAMPAS) -->
+    <!-- MODAL 1: EVALUACIÓN DE MISIÓN DE 1 TOQUE (SISTEMA HONESTO Y SOSTENIBLE) -->
     <div class="modal" id="confirm-modal">
-        <div class="modal-content slash-modal-box">
-            <div id="igris-slash-fx" class="igris-slash-fx"></div>
-            <h2 class="modal-title" id="slash-modal-title">EJECUCIÓN DE SELLO</h2>
-            
-            <!-- FASE 1: CANALIZACIÓN DE PULSO -->
-            <div id="seal-phase-1">
-                <p class="modal-desc" style="color:#cbd5e1;">Mantén presionado el núcleo rúnico para sincronizar tu maná y jurar que completaste la inmersión:</p>
-                <div class="channel-bar-wrap">
-                    <div class="channel-bar-fill" id="channel-bar-fill"></div>
-                    <span class="channel-bar-label" id="channel-bar-label">SINCRONIZACIÓN: 0%</span>
-                </div>
-                <button class="btn btn-purple" id="btn-hold-channel" style="width:100%; padding:18px; font-size:1.05em; margin-top:12px;"
-                    onmousedown="startSealChannel()" onmouseup="stopSealChannel()" onmouseleave="stopSealChannel()"
-                    ontouchstart="startSealChannel(event)" ontouchend="stopSealChannel(event)">
-                    ⚡ MANTENER PARA CANALIZAR
+        <div class="modal-content sl-eval-modal-box">
+            <div class="sl-anime-box-header" style="margin-bottom:12px;">
+                <div class="sl-anime-excl-box"><div class="sl-anime-excl-circle">!</div></div>
+                <div class="sl-anime-title-box" id="eval-modal-header-title">EVALUACIÓN DE MISIÓN</div>
+            </div>
+
+            <!-- RESUMEN DE DIRECTIVA Y RECOMPENSAS -->
+            <div class="sl-eval-mission-box">
+                <div class="sl-eval-type-tag" id="eval-mission-type-tag">[ DIRECTIVA DEL SISTEMA ]</div>
+                <div class="sl-eval-mission-title" id="eval-mission-name">Misión</div>
+                <div class="sl-eval-rewards-row" id="eval-mission-rewards"></div>
+                <div class="sl-eval-crit-hint" id="eval-crit-hint" style="display:none;"></div>
+            </div>
+
+            <!-- MODO A: TIEMPO CUMPLIDO / TELEMETRÍA / FOCUS / JEFE / EVENTO (1 TOQUE) -->
+            <div id="eval-mode-instant">
+                <div class="sl-eval-ready-banner" id="eval-ready-banner">[ OBJETIVO VERIFICADO // LISTO PARA SELLAR ]</div>
+                <button class="btn btn-main sl-eval-btn-s" id="btn-eval-instant-s" onclick="confirmMissionEvaluation('S')">
+                    <span>[ RANGO S — 100% COMPLETO ]</span>
                 </button>
             </div>
 
-            <!-- FASE 2: EL CORTE CRÍTICO DE PRECISIÓN -->
-            <div id="seal-phase-2" style="display: none;">
-                <p class="modal-desc" style="color:#bae6fd; margin-bottom:10px;">¡Núcleo expuesto! Ejecuta el corte justo cuando el filo cruce el <b style="color:#ffffff; text-shadow:0 0 8px #00e5ff;">Núcleo Dimensional</b>:</p>                
-                <div class="slash-track" id="slash-track">
-                    <div class="slash-target-zone" id="slash-target-zone">
-                        <div class="slash-crit-core" id="slash-crit-core"></div>
-                    </div>
-                    <div class="slash-cursor" id="slash-cursor"></div>
+            <!-- MODO B: OJO DE KANDIARU (SIN CRONÓMETRO O ANTES DE TIEMPO, 0 CASTIGO POR ABRIR) -->
+            <div id="eval-mode-kandiaru" style="display:none;">
+                <div class="sl-kandiaru-prompt">
+                    <div class="sl-kandiaru-question">[ OJO DE KANDIARU ]: ¿Completaste esta directiva con honestidad?</div>
+                    <div class="sl-kandiaru-sub" id="eval-kandiaru-sub">Cronómetro no completado — Evalúa tu desempeño real hoy:</div>
                 </div>
 
-                <button class="btn btn-main" style="width:100%; padding:18px; font-size:1.15em; margin-top:15px;" onclick="validateAndSeal()">
-                    🗡️ ¡CORTAR NÚCLEO!
+                <div class="sl-eval-options-stack">
+                    <button class="btn btn-main sl-eval-btn-s" onclick="confirmMissionEvaluation('S')">
+                        <span>[ RANGO S — SÍ, 100% COMPLETO ]</span>
+                        <small class="sl-eval-btn-meta" id="eval-meta-s">Recompensa completa</small>
+                    </button>
+
+                    <button class="btn btn-blue sl-eval-btn-c" onclick="confirmMissionEvaluation('C')">
+                        <span>[ RANGO C — MÍNIMO VIABLE ]</span>
+                        <small class="sl-eval-btn-meta" id="eval-meta-c">40% XP • 0 Oro • +15 MP • 0 Daño • Protege Racha</small>
+                    </button>
+
+                    <button class="btn btn-red sl-eval-btn-fail" onclick="confirmMissionEvaluation('FAIL')">
+                        <span>[ FALLÉ HOY ]</span>
+                        <small class="sl-eval-btn-meta" id="eval-meta-fail">0 XP • 0 Oro • -8 HP leves</small>
+                    </button>
+                </div>
+
+                <button class="btn btn-blue" id="btn-eval-start-timer" style="display:none; width:100%; margin-top:8px; padding:8px !important; font-size:0.72em !important;" onclick="startTimerFromEvalModal()">
+                    [ INICIAR CRONÓMETRO EN SU LUGAR ]
                 </button>
             </div>
 
-            <!-- HABILIDAD ACTIVA DE IGRIS: TAJO CARMESÍ AUTOMÁTICO -->
-            <button class="btn btn-red" id="btn-igris-slash" style="width:100%; margin-top:12px; display:none; background:linear-gradient(180deg, #dc2626, #7f1d1d);" onclick="triggerIgrisInstantSeal()">
-                ⚔️ ORDENAR A IGRIS: TAJO CARMESÍ (-450 MP)
+            <!-- HABILIDAD ACTIVA OPCIONAL DE IGRIS: CRÍTICO GARANTIZADO -->
+            <button class="btn btn-purple" id="btn-igris-slash" style="width:100%; margin-top:8px; display:none; padding:9px !important; font-size:0.74em !important;" onclick="triggerIgrisInstantSeal()">
+                ⚔️ ORDENAR A IGRIS: SELLO CRÍTICO PERFECTO
             </button>
 
-            <div style="display:none;"><span id="math-problem"></span><input id="confirm-input"></div>
+            <!-- NOTA 100% OPCIONAL EN BITÁCORA -->
+            <div class="sl-bitacora-opt-section">
+                <button type="button" class="sl-bitacora-opt-toggle" id="btn-toggle-bitacora" onclick="toggleOptionalBitacora()">
+                    + Añadir nota a Bitácora
+                </button>
+                <div id="sl-optional-bitacora-wrap" style="display:none; margin-top:8px;">
+                    <input type="text" id="sl-honor-proof-input" class="input-dark" style="margin:0; padding:9px 11px; font-size:0.84em; border-color:rgba(125,211,252,0.55); text-align:left;" placeholder="Nota voluntaria (100% opcional)..." autocomplete="off">
+                    <div class="sl-honor-chips-row" id="sl-optional-bitacora-chips"></div>
+                </div>
+            </div>
 
-            <div class="modal-btn-row" style="margin-top:14px;">
-                <button class="btn btn-red" style="flex: 1;" onclick="abortSeal()">Abortar</button>
+            <div class="modal-btn-row" style="margin-top:12px;">
+                <button class="btn" style="flex:1; padding:9px !important; font-size:0.76em !important; opacity:0.82;" onclick="abortSeal()">Volver</button>
             </div>
         </div>
     </div>

@@ -229,7 +229,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "🧊",
         title: "Suero de Cero Absoluto",
-        desc: "Sangre de Elfo de Hielo: Tiñe tu barra de vida de Azul Criogénico y reduce al 50% todo daño recibido por hemorragia nocturna, veneno o fallos de Corte durante 6 horas.",
+        desc: "Sangre de Elfo de Hielo: Tiñe tu barra de vida de Azul Criogénico y reduce al 50% todo daño recibido por hemorragia nocturna, veneno o penalizaciones leves durante 6 horas.",
         cost: 420,
         rank: "A",
         type: "item"
@@ -409,7 +409,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "🧿",
         title: "Elixir del Ojo de Kandiaru",
-        desc: "Clarividencia del Arquitecto: Recarga +850 MP en tu núcleo y hace que tu próximo Corte Dimensional tenga una Zona Crítica el doble de ancha.",
+        desc: "Clarividencia del Arquitecto: Recarga +850 MP en tu núcleo, garantiza Crítico automático +15% EXP extra en tus próximos 2 sellos de Rango S y amplía +400 ms la ventana de Esquivar/Parry contra Jefes por 2 Horas.",
         cost: 740,
         rank: "S",
         type: "item"
@@ -460,7 +460,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "🫁",
         title: "Respiración de Concentración Total",
-        desc: "[ACCIÓN REAL: haz 1 minuto de respiraciones profundas]. Recarga +160 MP y ensancha +15% la Zona Vital de tu próximo Corte.",
+        desc: "[ACCIÓN REAL: Haz 1 minuto de respiraciones profundas]. Recarga +160 MP y otorga +35% de probabilidad de Crítico automático (+15% EXP extra) en tu próximo sello de Rango S.",
         cost: 0,
         rank: "C",
         type: "item"
@@ -480,7 +480,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "🌊",
         title: "Choque Térmico Facial",
-        desc: "[ACCIÓN REAL: Levántate a lavarte la cara y la nuca con agua fría]. Ralentiza la aguja de tu próximo Corte Dimensional un 35% y da +20 SP.",
+        desc: "[ACCIÓN REAL: Levántate a lavarte la cara y la nuca con agua fría]. Restaura +20 SP y amplía +300 ms la ventana de Esquivar/Parry contra Jefes durante 1 Hora.",
         cost: 0,
         rank: "B",
         type: "item"
@@ -490,7 +490,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "💉",
         title: "Descarga de Adrenalina Cinética",
-        desc: "[ACCIÓN REAL: Haz 15 saltos de tijera de pie]. Otorga +15% de Evasión (Dodge) en mazmorras durante 1 Hora (acelera la aguja del Corte un 15%).",
+        desc: "[ACCIÓN REAL: Haz 15 saltos de tijera de pie]. Otorga +15% de Evasión (Dodge) y +250 ms en la ventana de Esquivar/Parry contra Jefes durante 1 Hora.",
         cost: 7,
         rank: "B",
         type: "item"
@@ -991,7 +991,7 @@ const shopDB = [
 
     // ==================== SUBCARPETA 3: ARMERÍA (40 PIEZAS CON PRECIOS DE ALTO RANGO BALANCEADOS) ====================
     // --- ARMAS (slot: "weapon") ---
-    { id: "eq_w_kim", cat: "Armería", icon: "🗡️", title: "Espada de Acero de Kim Sangshik", desc: "Arma Rango E. Espada básica de cazador sobreviviente. Otorga +0.15 STR.", cost: 65, rank: "E", slot: "weapon", stats: { str: 0.15 } },
+    { id: "eq_w_kim", cat: "Armería", icon: "🗡️", title: "Espada de Acero de Kim Sangshik", desc: "Arma Rango E. Espada básica de cazador sobreviviente. Otorga +0.15 STR, +12% prob. de Crítico en Rango S y +250 ms en Esquivar/Parry.", cost: 65, rank: "E", slot: "weapon", stats: { str: 0.15 } },
     { id: "eq_w_goblin", cat: "Armería", icon: "🔪", title: "Cuchillo de Explorador Duende", desc: "Arma Rango E. Hoja corta y ligera para ataques rápidos. Otorga +0.15 AGI.", cost: 70, rank: "E", slot: "weapon", stats: { agi: 0.15 } },
     { id: "eq_w_razor", cat: "Armería", icon: "🦴", title: "Daga de Colmillo de Lycan", desc: "Arma Rango D. Forjada con hueso de lobo de acero. Otorga +0.20 STR y +0.15 AGI.", cost: 140, rank: "D", slot: "weapon", stats: { str: 0.20, agi: 0.15 } },
     { id: "eq_w_iron_mace", cat: "Armería", icon: "🔨", title: "Maza Pesada de Hierro", desc: "Arma Rango D. Contundente e implacable contra escudos. Otorga +0.35 STR.", cost: 175, rank: "D", slot: "weapon", stats: { str: 0.35 } },
@@ -1000,13 +1000,13 @@ const shopDB = [
     { id: "eq_w1", cat: "Armería", icon: "🐍", title: "Colmillo de Kasaka", desc: "Arma Rango B. Daga de veneno azul paralizante y hemorrágico. Otorga +0.50 STR y +0.25 AGI.", cost: 450, rank: "B", slot: "weapon", stats: { str: 0.50, agi: 0.25 } },
     { id: "eq_w_killer", cat: "Armería", icon: "⚔️", title: "Asesina de Caballeros (Knight Killer)", desc: "Arma Rango B. Diseñada para desgarrar armaduras pesadas. Otorga +0.75 STR y +0.20 AGI.", cost: 560, rank: "B", slot: "weapon", stats: { str: 0.75, agi: 0.20 } },
     { id: "eq_w_halberd", cat: "Armería", icon: "🪓", title: "Alabarda de Guardia Real", desc: "Arma Rango B. Lanza pesada de caballería sangrienta. Otorga +0.85 STR.", cost: 620, rank: "B", slot: "weapon", stats: { str: 0.85 } },
-    { id: "eq_w_baruka", cat: "Armería", icon: "🌪️", title: "Tanto de Baruka (Daga Hyakki)", desc: "Arma Rango A. Imbuida con magia de viento élfico veloz. Otorga +0.60 STR y +0.90 AGI.", cost: 850, rank: "A", slot: "weapon", stats: { str: 0.60, agi: 0.90 } },
+    { id: "eq_w_baruka", cat: "Armería", icon: "🌪️", title: "Tanto de Baruka (Daga Hyakki)", desc: "Arma Rango A. Imbuida con magia de viento élfico veloz. Otorga +0.60 STR, +0.90 AGI, +400 ms en Esquivar/Parry y +20% prob. de Crítico en Rango S.", cost: 850, rank: "A", slot: "weapon", stats: { str: 0.60, agi: 0.90 } },
     { id: "eq_w_kargalgan", cat: "Armería", icon: "🔴", title: "Orbe de Avaricia", desc: "Arma Rango A. Duplica el poder destructivo de la magia negra. Otorga +1.40 INT.", cost: 980, rank: "A", slot: "weapon", stats: { int: 1.40 } },
     { id: "eq_w_vulcan_club", cat: "Armería", icon: "🌋", title: "Garrote Ígneo de Vulcano", desc: "Arma Rango A. Fuerza colosal del demonio de fuego inferior. Otorga +1.55 STR.", cost: 1050, rank: "A", slot: "weapon", stats: { str: 1.55 } },
     { id: "eq_w_scythe", cat: "Armería", icon: "🌙", title: "Guadaña del Segador Sombrío", desc: "Arma Rango S. Cosecha almas en completo silencio. Otorga +1.10 STR, +1.00 AGI y +0.60 INT.", cost: 1450, rank: "S", slot: "weapon", stats: { str: 1.10, agi: 1.00, int: 0.60 } },
     { id: "eq_w_demon_daggers", cat: "Armería", icon: "⚡", title: "Dagas del Rey Demonio", desc: "Arma Rango S. Dagas gemelas de relámpago blanco. Otorgan +1.20 STR y +1.30 AGI.", cost: 1680, rank: "S", slot: "weapon", stats: { str: 1.20, agi: 1.30 } },
     { id: "eq_w_demon_sword", cat: "Armería", icon: "🌩️", title: "Espada Larga del Rey Demonio", desc: "Arma Rango S. Desata la Tormenta de Llamas Blancas de Baran. Otorga +1.80 STR y +0.80 INT.", cost: 1890, rank: "S", slot: "weapon", stats: { str: 1.80, int: 0.80 } },
-    { id: "eq_w_kamish", cat: "Armería", icon: "🐉", title: "Ira de Kamish", desc: "Arma Rango SS. Forjadas con el colmillo de la mayor calamidad de la humanidad. Otorga +3.00 STR, +2.50 AGI y +1.50 INT.", cost: 3100, rank: "SS", slot: "weapon", stats: { str: 3.00, agi: 2.50, int: 1.50 } },
+    { id: "eq_w_kamish", cat: "Armería", icon: "🐉", title: "Ira de Kamish", desc: "Arma Rango SS. Forjadas con el colmillo de la mayor calamidad de la humanidad. Otorga +3.00 STR, +2.50 AGI, +1.50 INT, 100% Crítico +15% EXP en Rango S y -35% HP a Jefes.", cost: 3100, rank: "SS", slot: "weapon", stats: { str: 3.00, agi: 2.50, int: 1.50 } },
 
 // --- CASCOS, PECHERAS, GUANTELETES Y BOTAS (RANURAS DE ARMADURA ANATÓMICA) ---
     { id: "eq_a_leather", cat: "Armería", icon: "🦺", title: "Chaleco Táctico de Cazador Rango E", desc: "Pechera Rango E. Cuero reforzado para incursiones menores. Otorga +0.20 STR.", cost: 65, rank: "E", slot: "chest", stats: { str: 0.20 } },
@@ -1018,7 +1018,7 @@ const shopDB = [
     { id: "eq_a_gloves_c", cat: "Armería", icon: "🧤", title: "Guanteletes de Escama de Serpiente", desc: "Guanteletes Rango C. Agarre firme y resistente al ácido. Otorga +0.30 STR y +0.30 AGI.", cost: 290, rank: "C", slot: "gloves", stats: { str: 0.30, agi: 0.30 } },
     { id: "eq_a_assassin", cat: "Armería", icon: "🥷", title: "Manto de Sigilo de Kang Taeshik", desc: "Pechera Rango B. Tejido oscuro que camufla la presencia. Otorga +0.65 AGI y +0.25 INT.", cost: 480, rank: "B", slot: "chest", stats: { agi: 0.65, int: 0.25 } },
     { id: "eq_a_mage_b", cat: "Armería", icon: "👘", title: "Túnica Carmesí de Hechicero", desc: "Pechera Rango B. Amplifica la regeneración de maná. Otorga +0.85 INT.", cost: 540, rank: "B", slot: "chest", stats: { int: 0.85 } },
-    { id: "eq_g_high", cat: "Armería", icon: "🧤", title: "Guantelete de Caballero de Alto Rango", desc: "Guantelete Rango B. Acero rúnico del Cambio de Clase. Otorga +0.60 STR y +0.30 AGI.", cost: 590, rank: "B", slot: "gloves", stats: { str: 0.60, agi: 0.30 } },
+    { id: "eq_g_high", cat: "Armería", icon: "🧤", title: "Guantelete de Caballero de Alto Rango", desc: "Guantelete Rango B. Acero rúnico del Cambio de Clase. Otorga +0.60 STR, +0.30 AGI, +300 ms en Esquivar/Parry y +15% prob. de Crítico en Rango S.", cost: 590, rank: "B", slot: "gloves", stats: { str: 0.60, agi: 0.30 } },
     { id: "eq_h_crimson", cat: "Armería", icon: "🪖", title: "Casco del Caballero Carmesí", desc: "Casco Rango A. Yelmo real del Comandante Rojo Sangriento. Reduce daño físico -15% y otorga +0.90 STR y +0.40 AGI.", cost: 760, rank: "A", slot: "head", stats: { str: 0.90, agi: 0.40 } },
     { id: "eq_a1", cat: "Armería", icon: "🛡️", title: "Pechera de Caballero de Alto Rango", desc: "Pechera Rango A. Acero carmesí del comandante de sangre. Otorga +1.00 STR y +0.30 AGI.", cost: 790, rank: "A", slot: "chest", stats: { str: 1.00, agi: 0.30 } },
     { id: "eq_a_high_orc", cat: "Armería", icon: "👹", title: "Armadura de Guardia de Alto Orco", desc: "Pechera Rango A. Imbuida con sed de batalla salvaje. Otorga +1.35 STR.", cost: 920, rank: "A", slot: "chest", stats: { str: 1.35 } },
@@ -1080,7 +1080,7 @@ const shopDB = [
         cat: "Privilegios Reales",
         icon: "📱",
         title: "Pase de Desconexión (TikTok / Redes)",
-        desc: "30 minutos de Scroll libre de culpa. [EFECTO ÚNICO: Restaura +35 SP y ralentiza un 20% la aguja de tu próximo Corte Dimensional].",
+        desc: "30 minutos de Scroll libre de culpa. [EFECTO ÚNICO: Restaura +35 SP y otorga +15% EXP adicional en tu próximo sello de Rango S].",
         cost: 90,
         rank: "C",
         type: "item"
@@ -1140,7 +1140,7 @@ const shopDB = [
         cat: "Privilegios Reales",
         icon: "✏️",
         title: "Lienzo Abierto en Ibis Paint",
-        desc: "Ilustrar bocetos con trazos texturizados sin presión. [EFECTO ÚNICO: Ensancha +20% la Zona Vital de tu próximo Corte y recarga +180 MP].",
+        desc: "Ilustrar bocetos con trazos texturizados sin presión. [EFECTO ÚNICO: Garantiza Crítico automático en tu próximo sello de Rango S (+350 ms en Esquivar/Parry por 1H) y recarga +180 MP].",
         cost: 175,
         rank: "B",
         type: "item"

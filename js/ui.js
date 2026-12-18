@@ -1261,8 +1261,10 @@ function getActiveBuffsList(now, currentDayStr, maxHP) {
     if (p.contractActive === currentDayStr) buffs.push({ lbl: 'Contrato de Sangre', time: 'HOY', alert: true, info: 'Completa todo el Tablón hoy para ganar +280 G y +2 CM (o -50 HP si fallas).' });
     if (p.nightPassActive === currentDayStr && typeof isNightVigilActiveNow === 'function' && isNightVigilActiveNow()) buffs.push({ lbl: 'Pase de Vigilia Nocturna', time: 'HASTA 11:20 PM', alert: false, info: 'Cero sangrado y recompensas al 100% hasta las 11:20 PM.' });
     if (p.nextBossCrit) buffs.push({ lbl: 'Golpe Crítico Preparado', time: '1 USO', alert: false, info: 'Tu próximo ataque directo a Jefe inflige daño crítico multiplicado.' });
-    if (p.nextSlashWiden) buffs.push({ lbl: 'Zona Vital Ensanchada', time: '1 USO', alert: false, info: 'Tu próximo Corte Dimensional tendrá la zona crítica más ancha.' });
-    if (p.nextSlashSlow) buffs.push({ lbl: 'Corte Ralentizado', time: '1 USO', alert: false, info: 'La aguja de tu próximo Corte Dimensional irá más lenta.' });
+    if (p.autoCritSealCharges && p.autoCritSealCharges > 0) buffs.push({ lbl: 'Crítico Rango S Garantizado', time: `${p.autoCritSealCharges} USO(S)`, alert: false, info: 'Tus próximos sellos en Rango S activarán Crítico automático (+15% EXP y +15 MP).' });
+    if (p.nextSealCritBonus && p.nextSealCritBonus > 0) buffs.push({ lbl: `Enfoque Crítico (+${Math.round(p.nextSealCritBonus * 100)}%)`, time: '1 USO', alert: false, info: 'Probabilidad extra de Crítico automático en tu próximo sello de Rango S.' });
+    if (p.rankSXpBonusCharges && p.rankSXpBonusCharges > 0) buffs.push({ lbl: 'Bono Rango S (+15% EXP)', time: `${p.rankSXpBonusCharges} USO(S)`, alert: false, info: 'Otorga +15% de EXP adicional al sellar en Rango S.' });
+    if (p.parryWindowBuffUntil && now < p.parryWindowBuffUntil) buffs.push({ lbl: `Reflejos de Parry (+${p.parryWindowBuffMs || 300}ms)`, time: minsLeft(p.parryWindowBuffUntil), alert: false, info: 'Amplía tu ventana de Esquivar/Parry contra ataques de Jefes.' });
     if (p.sageTeaFocusMp) buffs.push({ lbl: 'Infusión del Sabio', time: '1 USO', alert: false, info: 'Tu próxima sesión en Cámara de Focus otorgará +180 MP extra.' });
     if (p.redBeaconArmed) buffs.push({ lbl: 'Baliza Carmesí Armada', time: 'LISTA', alert: true, info: 'Presiona REESCANEAR en el Sonar para activar Portales de alto rango.' });
     return buffs;
@@ -1692,7 +1694,7 @@ function startStudy(mins) {
         closeModal('study-modal');
         let baseXP = totalStudyTime === 5 ? 50 : 180;
         let baseGold = totalStudyTime === 5 ? 20 : 80;
-        openSealModal({ type: 'study', mins: totalStudyTime, xp: baseXP, gold: baseGold });
+        openSealModal({ type: 'study', title: `Cámara de Focus (${totalStudyTime} min)`, mins: totalStudyTime, xp: baseXP, gold: baseGold, timerMet: true });
         return;
     }
 
@@ -1762,9 +1764,11 @@ function stopStudy() {
     if (typeof openSealModal === 'function') {
         openSealModal({
             type: 'study',
+            title: `Cámara de Focus (${totalStudyTime} min)`,
             mins: totalStudyTime,
             xp: baseXP,
-            gold: baseGold
+            gold: baseGold,
+            timerMet: true
         });
     }
 }

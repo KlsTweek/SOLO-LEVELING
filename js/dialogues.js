@@ -2691,13 +2691,13 @@ const SYSTEM_AI_LINES = {
 
     // 4. Alerta de Vida Crítica (Cuando tienes poca vida, como tus 9.6/114 HP)
     critical_hp: [
-        "⚠️ ALERTA VITAL, JUGADOR 1: Estás a {hp} HP. Un solo error en el Corte Dimensional o dos minutos de veneno te enviarán a Penalización.",
+        "⚠️ ALERTA VITAL, JUGADOR 1: Estás a {hp} HP. Un solo fallo en batalla o dos minutos de veneno te enviarán a Penalización.",
         "Hola, Jugador 1... Tus signos vitales están al borde del colapso ({hp} HP). Abre tu Bolsa o visita la Tienda para curarte de inmediato.",
         "🩸 Peligro inminente: Con {hp} HP estás caminando sobre el filo de la muerte. No entres a una mazmorra sin restaurar tu sangre.",
         "El Arquitecto advierte: Tu barra de vida parpadea en rojo crítico ({hp} HP). Usa un consumible bio-sincronizado o una poción ya mismo.",
         "Jugador 1, escucho tu pulso débil ({hp} HP). Si caes a 0 HP perderás la mitad de tus {gold} G y arriesgarás tus reliquias.",
         "⚠️ Estado de emergencia: Tu receptáculo físico apenas resiste con {hp} HP. Prioriza tu supervivencia sobre cualquier otra cosa.",
-        "Cuidado, Cazador. Con {hp} HP ni siquiera tu armadura actual podrá salvarte si fallas una misión.",
+        "Cuidado, Cazador. Con {hp} HP ni siquiera tu armadura actual podrá salvarte si fallas en una incursión.",
         "🩸 Tu sangre está en niveles mínimos ({hp} HP). Haz una pausa, respira profundo o bebe una Poción de Sangre en el Mercado.",
         "Hola, Jugador 1. Me preocupa tu barra de HP ({hp}). No desafíes a ningún Jefe hasta estabilizar tus heridas.",
         "⚠️ Alerta roja del Sistema: A {hp} HP cualquier distracción será letal. Cúrate antes de continuar."
@@ -2729,7 +2729,7 @@ const SYSTEM_AI_LINES = {
         "⚡ Alerta de fatiga: Solo te quedan {sp} SP. Si fuerzas una misión sin estamina, el Sistema cobrará el costo directamente de tu sangre (HP).",
         "Notificación biológica: Con {sp} SP tu cuerpo pide un respiro. Usa un protocolo de estiramiento o el Cupón de Almuerzo.",
         "Tienes {sp}/100 SP listos para la acción. Aprovecha mientras tu energía física está alta para las misiones más exigentes.",
-        "Cuidado con el agotamiento, Jugador 1: tienes {sp} SP. No dejes que el cansancio nuble tu precisión en el Corte Dimensional.",
+        "Cuidado con el agotamiento, Jugador 1: tienes {sp} SP. No dejes que el cansancio comprometa tu disciplina diaria.",
         "🔥 Estamina al {sp}%. Tu resistencia física hoy te permite desplegar misiones principales sin riesgo de colapso."
     ],
 
@@ -3680,7 +3680,7 @@ const AI_IDLE_CALM_EXPANSION_V6 = {
         "Si tienes una Anomalía Diaria arriba del tablón, reclámala cuando cumplas su reto para ganar +60 XP rápidos.",
         "La Cámara de Focus siempre te espera al inicio de la lista hasta que completes tu sesión cognitiva del día.",
         "El costo de SP que ves en rojo en cada tarjeta ya incluye automáticamente los descuentos de tus botas, títulos o sombras.",
-        "¿Listo para sellar un objetivo, Jugador 1? El Corte Dimensional pondrá a prueba tus reflejos al terminar.",
+        "¿Listo para sellar un objetivo, Jugador 1? El Ojo de Kandiaru evaluará tu disciplina al instante.",
         "Un Tablón limpio al final de la tarde es la mejor sensación que ofrece el Sistema del Monarca.",
         "No dejes las misiones más pesadas de SP para las 9:00 PM; atácalas mientras tus reservas están altas.",
         "Cada vez que sellas una tarjeta aquí, tu contador histórico ({missions} misiones) sube un escalón más.",
