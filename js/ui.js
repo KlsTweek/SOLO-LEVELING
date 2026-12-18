@@ -603,6 +603,18 @@ function switchTab(tab, idx, force = false) {
     } else if (tab === 'profile') {
         if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
         if (typeof renderTitles === 'function') renderTitles();
+        if (p && typeof systemNotify === 'function') {
+            const sevenDaysMs = 7 * 24 * 3600 * 1000;
+            const oneDayMs = 24 * 3600 * 1000;
+            const lastBkp = (typeof p.lastBackupAt === 'number' && Number.isFinite(p.lastBackupAt)) ? p.lastBackupAt : 0;
+            const needsBackup = lastBkp > 0 ? ((nowMs - lastBkp) >= sevenDaysMs) : ((p.level || 1) >= 5);
+            const lastReminded = (typeof p.lastBackupReminderAt === 'number' && Number.isFinite(p.lastBackupReminderAt)) ? p.lastBackupReminderAt : 0;
+            if (needsBackup && (nowMs - lastReminded) >= oneDayMs) {
+                p.lastBackupReminderAt = nowMs;
+                if (typeof saveData === 'function') saveData();
+                systemNotify("Respaldo sugerido: pulsa «Extraer Alma» en tu Perfil para guardar tu .json de seguridad.", "info");
+            }
+        }
     }
 
     if (_tabScrollRaf) cancelAnimationFrame(_tabScrollRaf);

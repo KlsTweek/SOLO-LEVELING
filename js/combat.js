@@ -2827,10 +2827,3 @@ function triggerDeathFromCombat(reason) {
         triggerDeath(reason, 'dungeon');
     }
 }
-
-function validateConfirmation(expectedText) {
-    const inputEl = document.getElementById('confirm-input');
-    if (!inputEl) return false;
-    const inputVal = inputEl.value.trim().toUpperCase();
-    return inputVal === expectedText.toUpperCase();
-}

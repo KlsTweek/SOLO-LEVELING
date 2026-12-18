@@ -2332,6 +2332,7 @@ function rollLootDrop(guaranteedHighRank = false) {
 }
 
 function exportData() {
+    if (p) p.lastBackupAt = Date.now();
     saveData();
     const dataStr = JSON.stringify(p, null, 2);
     const blob = new Blob([dataStr], { type: "application/json" });
@@ -2571,9 +2572,8 @@ function getRelicGreenStatText(item) {
 }
 
 function updateEquipmentUI() {
-    let equipGrid = document.querySelector('#tab-inventory .equipment-grid');
-    if (!equipGrid) return;
-    equipGrid.classList.add('sl-anatomy-active');
+    let tabInv = document.getElementById('tab-inventory');
+    if (!tabInv) return;
     ensureSevenSlotEquipment();
 
     let eq = p.equipment;
@@ -2588,7 +2588,12 @@ function updateEquipmentUI() {
     if (!showcaseEl) {
         showcaseEl = document.createElement('div');
         showcaseEl.id = 'hunter-equip-showcase';
-        equipGrid.parentNode.insertBefore(showcaseEl, equipGrid.nextSibling);
+        let firstHeader = tabInv.querySelector('.section-header');
+        if (firstHeader && firstHeader.nextSibling) {
+            tabInv.insertBefore(showcaseEl, firstHeader.nextSibling);
+        } else {
+            tabInv.insertBefore(showcaseEl, tabInv.firstChild);
+        }
     }
 
     const emptySvgs = {

@@ -1445,38 +1445,6 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     display: none !important;
 }
 
-.equipment-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 25px;
-}
-
-.equipment-grid.sl-anatomy-active {
-    display: none !important;
-}
-
-.equip-slot {
-    position: relative;
-    background: radial-gradient(circle at 50% 40%, rgba(0, 150, 255, 0.1) 0%, rgba(3, 8, 22, 0.94) 80%) !important;
-    border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
-    box-shadow: inset 0 0 18px rgba(0, 140, 255, 0.12);
-    border-radius: 2px;
-    padding: 15px 10px;
-    text-align: center;
-    cursor: pointer;
-    transition: 0.2s;
-}
-
-.equip-slot.filled {
-    border: 1.5px solid #00d2ff !important;
-    background: radial-gradient(circle at 50% 40%, rgba(0, 210, 255, 0.24) 0%, rgba(4, 12, 30, 0.96) 80%) !important;
-    box-shadow: 0 0 18px rgba(0, 210, 255, 0.35), inset 0 0 20px rgba(0, 210, 255, 0.2) !important;
-}
-
-.equip-label { display: block; font-size: 0.7em; color: var(--text-muted); font-weight: 700; margin-bottom: 8px; letter-spacing: 1px; }
-.equip-icon { font-size: 1.5em; color: var(--text-main); font-weight: 700; }
-
 .minecraft-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1590,11 +1558,6 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     height: 100%;
     overflow: visible;
     filter: none !important;
-}
-.equip-slot .sl-holo-glyph {
-    width: 40px;
-    height: 40px;
-    margin: 0 auto;
 }
 
 .sl-holo-msg-item .sl-holo-glyph,
@@ -3482,12 +3445,6 @@ body.penalty-active .nav {
 .modal-desc { font-size: 0.95em; color: var(--text-lore); margin-bottom: 18px; text-align: center; }
 .modal-btn-row { display: flex; gap: 12px; margin-top: 20px; }
 .danger-title { color: var(--danger); text-shadow: 0 0 12px rgba(255,42,85,0.3); }
-
-.math-display {
-    text-align: center; font-size: 2.3em; color: var(--neon-main);
-    margin-bottom: 15px; text-shadow: 0 0 15px var(--border-glow);
-    font-family: 'Share Tech Mono', monospace;
-}
 
 .input-dark { 
     width: 100%; padding: 14px; margin: 8px 0; background: rgba(0,0,0,0.75); 

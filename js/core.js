@@ -74,7 +74,8 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     history: { deaths: 0, goldLost: 0, itemsBroken: 0 },
     _arcFlags: {},
     lifeModules: { workRoute: true, university: true, vacationMode: false },
-    soundVolume: 1.0
+    soundVolume: 1.0,
+    lastBackupAt: 0
 };
 
 function ensureLifeModules() {
@@ -1377,134 +1378,139 @@ function executeFinalDeath(reason, source = "routine") {
 /* ==========================================================================
    9. DRENAJE Y RECARGA DE MANÁ EN TIEMPO REAL (CONECTADO A LAS 7 RANURAS)
    ========================================================================== */
-function startMpRealtimeLoop() {
-    if (window.mpAmbientLoop) clearInterval(window.mpAmbientLoop);
+let _lastMpTickMs = 0;
 
-    window.mpAmbientLoop = setInterval(() => {
-        if (!p || p.penaltyActive) return;
-        if (typeof ensureShadowStructure === "function") ensureShadowStructure();
+function runMpRealtimeTick(skipDelta = false) {
+    if (!p || p.penaltyActive) return;
+    if (typeof ensureShadowStructure === "function") ensureShadowStructure();
 
-        let nowMs = Date.now();
-        let h = new Date().getHours();
-        let m = new Date().getMinutes();
-        let isNightWindow = (h === 21 && m >= 30) || h >= 22 || h < 4;
+    let nowMs = Date.now();
+    let h = new Date().getHours();
+    let m = new Date().getMinutes();
+    let isNightWindow = (h === 21 && m >= 30) || h >= 22 || h < 4;
 
-        let isSupremeSet = (_hasEq("eq_w_kamish") && _hasEq("eq_a_ashborn") && _hasEq("eq_acc_black_heart"));
+    let isSupremeSet = (_hasEq("eq_w_kamish") && _hasEq("eq_a_ashborn") && _hasEq("eq_acc_black_heart"));
 
-        let maxNormalSlots = (typeof getMaxShadowSlots === "function") ? getMaxShadowSlots() : 1;
-        if (p.imperialMarchUntil && nowMs >= p.imperialMarchUntil) {
-            p.imperialMarchUntil = null;
-            if (p.equippedShadows && p.equippedShadows.length > maxNormalSlots) {
-                p.equippedShadows = p.equippedShadows.slice(0, maxNormalSlots);
-                Object.keys(p.shadowArmy).forEach(k => {
-                    if (p.shadowArmy[k]) p.shadowArmy[k].active = p.equippedShadows.includes(k);
-                });
-                saveData();
-                if (typeof updateHUD === "function") updateHUD();
-                if (typeof systemNotify === "function") {
-                    systemNotify("El tiempo límite de [Marcha Imperial] (3 Horas) ha expirado. Tus Comandantes extra han regresado al vacío.", "info");
-                }
-            }
-        }
-
-        let drainPerMin = 0;
-        let activeCount = p.equippedShadows ? p.equippedShadows.length : 0;
-        if (p.equippedShadows && typeof COMMANDERS_META !== "undefined") {
-            p.equippedShadows.forEach(cmdId => {
-                if (!COMMANDERS_META[cmdId]) return;
-                if (cmdId === 'tank' && !isNightWindow && !activeDungeon && activeCount <= 3) return;
-                if (cmdId === 'igris' && _hasEq('eq_a1')) return;
-                drainPerMin += COMMANDERS_META[cmdId].mpDrain;
+    let maxNormalSlots = (typeof getMaxShadowSlots === "function") ? getMaxShadowSlots() : 1;
+    if (p.imperialMarchUntil && nowMs >= p.imperialMarchUntil) {
+        p.imperialMarchUntil = null;
+        if (p.equippedShadows && p.equippedShadows.length > maxNormalSlots) {
+            p.equippedShadows = p.equippedShadows.slice(0, maxNormalSlots);
+            Object.keys(p.shadowArmy).forEach(k => {
+                if (p.shadowArmy[k]) p.shadowArmy[k].active = p.equippedShadows.includes(k);
             });
-        }
-
-                let intDiscount = Math.min(0.35, Math.max(0, ((p.stats ? p.stats.int : 1) - 1) * 0.04));
-        if (_hasEq("eq_a_archlich")) drainPerMin *= 0.60;
-        if (_hasEq("eq_a_ashborn")) drainPerMin *= 0.45;
-        drainPerMin = drainPerMin * (1 - intDiscount);
-
-        if (activeCount >= 4) {
-            drainPerMin = Math.max(135, drainPerMin * 0.90);
-        } else if (activeCount === 3) {
-            drainPerMin = drainPerMin * 0.95;
-        } else {
-            drainPerMin = drainPerMin * 0.85;
-        }
-        drainPerMin = +(drainPerMin).toFixed(1);
-
-        if (p.halfMpDrainUntil && nowMs < p.halfMpDrainUntil) drainPerMin = +(drainPerMin * 0.5).toFixed(1);
-        if (p.zeroMpDrainUntil && nowMs < p.zeroMpDrainUntil) drainPerMin = 0;
-
-        let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
-        let mageMult = _hasEq("eq_acc_metus") ? 7.5 : 5;
-        let mageCount = (typeof getAvailableInfantryCount === "function") ? getAvailableInfantryCount('mages') : 0;
-        let restingBonus = (activeCount === 0 && mageCount > 0) ? 1.5 : 1.0;
-        let minBlessingMult = (p.shadowArmy && p.shadowArmy.min && p.shadowArmy.min.usedForever) ? 1.10 : 1.0;
-        let mageRegenPerMin = +(mageCount * mageMult * restingBonus * minBlessingMult).toFixed(1);
-
-        // Escalado lógico de Reliquias de Maná (Rango B -> SS)
-        if (_hasEq("eq_a_mage_b"))        mageRegenPerMin += 35;
-        if (_hasEq("eq_h_shadow"))        mageRegenPerMin += 40;
-        if (_hasEq("eq_r_mage"))          mageRegenPerMin += 60;
-        if (_hasEq("eq_acc_chalice"))     mageRegenPerMin += 90;
-            if (_hasEq("eq_acc_black_heart")) mageRegenPerMin += 700 + Math.floor(maxMP * 0.03);
-        if (isSupremeSet)                 mageRegenPerMin += 200;
-        mageRegenPerMin = +(mageRegenPerMin).toFixed(1);
-
-                let netPerMin = +(mageRegenPerMin - drainPerMin).toFixed(1);
-        currentNetMpPerMin = netPerMin;
-        let bleedMpMin = window._nightBleedMpPerMin || 0;
-        let totalDisplayRate = +(netPerMin - bleedMpMin).toFixed(0);
-
-        if (!document.hidden) {
-            let rateEl = document.getElementById('mp-drain-rate');
-            if (rateEl) {
-                if (bleedMpMin > 0) {
-                    rateEl.innerText = `(${totalDisplayRate} MP/m • Desvelo)`;
-                    rateEl.style.color = '#fb7185';
-                } else if (netPerMin < 0) {
-                    rateEl.innerText = `(${netPerMin} MP/m)`;
-                    rateEl.style.color = '#bae6fd';
-                } else if (netPerMin > 0) {
-                    rateEl.innerText = `(+${netPerMin} MP/m • Magos)`;
-                    rateEl.style.color = '#7dd3fc';
-                } else {
-                    rateEl.innerText = `(0 MP/m)`;
-                    rateEl.style.color = 'var(--text-muted)';
-                }
+            saveData();
+            if (!document.hidden && typeof updateHUD === "function") updateHUD();
+            if (typeof systemNotify === "function") {
+                systemNotify("El tiempo límite de [Marcha Imperial] (3 Horas) ha expirado. Tus Comandantes extra han regresado al vacío.", "info");
             }
         }
+    }
 
-        if (netPerMin !== 0) {
-            let deltaPerTick = netPerMin / 60;
-            p.mp = Math.max(0, Math.min(maxMP, (p.mp !== undefined ? p.mp : 0) + deltaPerTick));
+    let drainPerMin = 0;
+    let activeCount = p.equippedShadows ? p.equippedShadows.length : 0;
+    if (p.equippedShadows && typeof COMMANDERS_META !== "undefined") {
+        p.equippedShadows.forEach(cmdId => {
+            if (!COMMANDERS_META[cmdId]) return;
+            if (cmdId === 'tank' && !isNightWindow && !activeDungeon && activeCount <= 3) return;
+            if (cmdId === 'igris' && _hasEq('eq_a1')) return;
+            drainPerMin += COMMANDERS_META[cmdId].mpDrain;
+        });
+    }
 
-            if (p.mp <= 0 && p.equippedShadows && p.equippedShadows.length > 0) {
-                p.mp = 0;
-                if (typeof _evalArcMpZeroHook === "function" && _evalArcMpZeroHook()) {
-                    return;
-                }
-                p.equippedShadows = [];
-                Object.keys(p.shadowArmy).forEach(k => { if (p.shadowArmy[k]) p.shadowArmy[k].active = false; });
-                saveData();
-                if (typeof updateHUD === "function") updateHUD();
-                if (activeDungeon) renderMiniArenaUnits();
-                if (typeof systemNotify === "function") {
-                    systemNotify("¡NÚCLEO DE MANÁ AGOTADO! Tus Comandantes han regresado a la sombra. Recluta Magos de Sombra para recargar tu MP.", "danger");
-                }
+    let intDiscount = Math.min(0.35, Math.max(0, ((p.stats ? p.stats.int : 1) - 1) * 0.04));
+    if (_hasEq("eq_a_archlich")) drainPerMin *= 0.60;
+    if (_hasEq("eq_a_ashborn")) drainPerMin *= 0.45;
+    drainPerMin = drainPerMin * (1 - intDiscount);
+
+    if (activeCount >= 4) {
+        drainPerMin = Math.max(135, drainPerMin * 0.90);
+    } else if (activeCount === 3) {
+        drainPerMin = drainPerMin * 0.95;
+    } else {
+        drainPerMin = drainPerMin * 0.85;
+    }
+    drainPerMin = +(drainPerMin).toFixed(1);
+
+    if (p.halfMpDrainUntil && nowMs < p.halfMpDrainUntil) drainPerMin = +(drainPerMin * 0.5).toFixed(1);
+    if (p.zeroMpDrainUntil && nowMs < p.zeroMpDrainUntil) drainPerMin = 0;
+
+    let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
+    let mageMult = _hasEq("eq_acc_metus") ? 7.5 : 5;
+    let mageCount = (typeof getAvailableInfantryCount === "function") ? getAvailableInfantryCount('mages') : 0;
+    let restingBonus = (activeCount === 0 && mageCount > 0) ? 1.5 : 1.0;
+    let minBlessingMult = (p.shadowArmy && p.shadowArmy.min && p.shadowArmy.min.usedForever) ? 1.10 : 1.0;
+    let mageRegenPerMin = +(mageCount * mageMult * restingBonus * minBlessingMult).toFixed(1);
+
+    // Escalado lógico de Reliquias de Maná (Rango B -> SS)
+    if (_hasEq("eq_a_mage_b"))        mageRegenPerMin += 35;
+    if (_hasEq("eq_h_shadow"))        mageRegenPerMin += 40;
+    if (_hasEq("eq_r_mage"))          mageRegenPerMin += 60;
+    if (_hasEq("eq_acc_chalice"))     mageRegenPerMin += 90;
+    if (_hasEq("eq_acc_black_heart")) mageRegenPerMin += 700 + Math.floor(maxMP * 0.03);
+    if (isSupremeSet)                 mageRegenPerMin += 200;
+    mageRegenPerMin = +(mageRegenPerMin).toFixed(1);
+
+    let netPerMin = +(mageRegenPerMin - drainPerMin).toFixed(1);
+    currentNetMpPerMin = netPerMin;
+    let bleedMpMin = window._nightBleedMpPerMin || 0;
+    let totalDisplayRate = +(netPerMin - bleedMpMin).toFixed(0);
+
+    if (!document.hidden) {
+        let rateEl = document.getElementById('mp-drain-rate');
+        if (rateEl) {
+            if (bleedMpMin > 0) {
+                rateEl.innerText = `(${totalDisplayRate} MP/m • Desvelo)`;
+                rateEl.style.color = '#fb7185';
+            } else if (netPerMin < 0) {
+                rateEl.innerText = `(${netPerMin} MP/m)`;
+                rateEl.style.color = '#bae6fd';
+            } else if (netPerMin > 0) {
+                rateEl.innerText = `(+${netPerMin} MP/m • Magos)`;
+                rateEl.style.color = '#7dd3fc';
+            } else {
+                rateEl.innerText = `(0 MP/m)`;
+                rateEl.style.color = 'var(--text-muted)';
+            }
+        }
+    }
+
+    let dtSecs = skipDelta ? 0 : (_lastMpTickMs > 0 ? Math.min(5, Math.max(0.25, (nowMs - _lastMpTickMs) / 1000)) : 1);
+    _lastMpTickMs = nowMs;
+
+    if (netPerMin !== 0 && dtSecs > 0) {
+        let deltaPerTick = (netPerMin / 60) * dtSecs;
+        p.mp = Math.max(0, Math.min(maxMP, (p.mp !== undefined ? p.mp : 0) + deltaPerTick));
+
+        if (p.mp <= 0 && p.equippedShadows && p.equippedShadows.length > 0) {
+            p.mp = 0;
+            if (typeof _evalArcMpZeroHook === "function" && _evalArcMpZeroHook()) {
                 return;
             }
+            p.equippedShadows = [];
+            Object.keys(p.shadowArmy).forEach(k => { if (p.shadowArmy[k]) p.shadowArmy[k].active = false; });
+            saveData();
+            if (!document.hidden && typeof updateHUD === "function") updateHUD();
+            if (!document.hidden && activeDungeon) renderMiniArenaUnits();
+            if (typeof systemNotify === "function") {
+                systemNotify("¡NÚCLEO DE MANÁ AGOTADO! Tus Comandantes han regresado a la sombra. Recluta Magos de Sombra para recargar tu MP.", "danger");
+            }
+            return;
         }
+    }
 
-        if (!document.hidden) {
-            if (typeof animateMPDisplayTo === "function") {
-                animateMPDisplayTo(p.mp, maxMP);
-            }
-            if (activeDungeon && typeof syncRaidVitalsUI === "function") {
-                syncRaidVitalsUI();
-            }
+    if (!document.hidden) {
+        if (typeof animateMPDisplayTo === "function") {
+            animateMPDisplayTo(p.mp, maxMP);
         }
-    }, 1000);
+        if (activeDungeon && typeof syncRaidVitalsUI === "function") {
+            syncRaidVitalsUI();
+        }
+    }
+}
+
+function startMpRealtimeLoop() {
+    startMasterSystemLoop();
 }
 
 /* ==========================================================================
@@ -1780,6 +1786,16 @@ function activateNightSleepMode() {
         p.equippedShadows = keptShadows;
     }
 
+    p._cloudMissingKey = null;
+    if (typeof window.cancelCloudPush === 'function') {
+        window.cancelCloudPush('missing_missions');
+    }
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+            if (reg.active) reg.active.postMessage({ type: 'SL_SYNC_MISSING_MISSIONS', missing: [] });
+        }).catch(() => {});
+    }
+
     saveData();
     if (typeof updateHUD === "function") updateHUD();
     if (typeof renderRoutine === "function") renderRoutine();
@@ -2021,16 +2037,35 @@ function evaluateNightCurfew(isClockJump = false) {
     }
 }
 
-function startCurfewClockWatcher() {
-    if (window.curfewWatchInterval) clearInterval(window.curfewWatchInterval);
-    window.curfewWatchInterval = setInterval(() => {
-        if (!p || p.penaltyActive) return;
-        let now = new Date();
-        let curMinStamp = now.getHours() * 60 + now.getMinutes();
-        let jumped = (lastEvaluatedClockMin !== -1 && curMinStamp !== lastEvaluatedClockMin);
-        lastEvaluatedClockMin = curMinStamp;
-        evaluateNightCurfew(jumped);
+function runCurfewClockTick() {
+    if (!p || p.penaltyActive) return;
+    let now = new Date();
+    let curMinStamp = now.getHours() * 60 + now.getMinutes();
+    let jumped = (lastEvaluatedClockMin !== -1 && curMinStamp !== lastEvaluatedClockMin);
+    lastEvaluatedClockMin = curMinStamp;
+    evaluateNightCurfew(jumped);
+}
+
+function startMasterSystemLoop() {
+    if (window.mpAmbientLoop) { clearInterval(window.mpAmbientLoop); window.mpAmbientLoop = null; }
+    if (window.curfewWatchInterval) { clearInterval(window.curfewWatchInterval); window.curfewWatchInterval = null; }
+    if (window.pomodoroWatcherInterval) { clearInterval(window.pomodoroWatcherInterval); window.pomodoroWatcherInterval = null; }
+    if (window.masterSystemLoop) clearInterval(window.masterSystemLoop);
+
+    _lastMpTickMs = Date.now();
+    window.masterSystemLoop = setInterval(() => {
+        if (document.hidden || !p) return;
+        runMpRealtimeTick(false);
+        runCurfewClockTick();
+        if (typeof evaluatePomodoroBackgroundTick === "function") {
+            evaluatePomodoroBackgroundTick();
+        }
     }, 1000);
+}
+window.startMasterSystemLoop = startMasterSystemLoop;
+
+function startCurfewClockWatcher() {
+    startMasterSystemLoop();
 }
 
 
@@ -2161,8 +2196,7 @@ function initializeSystem() {
     if (typeof renderInventory === "function") renderInventory();
     if (typeof renderSchedules === "function") renderSchedules();
 
-    startMpRealtimeLoop();
-    startCurfewClockWatcher();
+    startMasterSystemLoop();
     systemTick();
     setInterval(systemTick, 60000);
 }
@@ -4369,6 +4403,15 @@ document.addEventListener('visibilitychange', () => {
         saveBlackBoxState();
     } else {
         recoverFromSystemCollapse(false);
+        _lastMpTickMs = Date.now();
+        runMpRealtimeTick(true);
+        runCurfewClockTick();
+        if (typeof evaluatePomodoroBackgroundTick === "function") {
+            evaluatePomodoroBackgroundTick();
+        }
+        if (typeof updateActiveMissionTimersInPlace === "function") {
+            updateActiveMissionTimersInPlace();
+        }
     }
 });
 

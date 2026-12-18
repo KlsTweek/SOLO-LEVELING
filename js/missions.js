@@ -86,22 +86,55 @@ window.incrementHydrationGlass = function() {
 };
 
 function syncMissingMissionsWithSW() {
-    if (!p || !('serviceWorker' in navigator)) return;
+    if (!p) return;
     let todayKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
+    let sleeping = (typeof isSleepingNow === 'function') ? isSleepingNow() : false;
     let list = getTodayMissions();
     let done = Array.isArray(p.completedToday) ? p.completedToday : [];
     let failed = (p.failedTodayDay === todayKey && Array.isArray(p.failedToday)) ? p.failedToday : [];
-    let missingTitles = list.filter(m => !done.includes(m.id) && !failed.includes(m.id)).map(m => m.title);
-    if (!p.studyCompletedToday) missingTitles.unshift('Repaso Cognitivo');
+    let missingTitles = sleeping ? [] : list.filter(m => !done.includes(m.id) && !failed.includes(m.id)).map(m => m.title);
+    if (!sleeping && !p.studyCompletedToday) missingTitles.unshift('Repaso Cognitivo');
 
-    navigator.serviceWorker.ready.then(reg => {
-        if (reg.active) {
-            reg.active.postMessage({
-                type: 'SL_SYNC_MISSING_MISSIONS',
-                missing: missingTitles
-            });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+            if (reg.active) {
+                reg.active.postMessage({
+                    type: 'SL_SYNC_MISSING_MISSIONS',
+                    missing: missingTitles
+                });
+            }
+        }).catch(() => {});
+    }
+
+    if (missingTitles.length === 0) {
+        if (p._cloudMissingKey) {
+            p._cloudMissingKey = null;
+            if (typeof saveData === 'function') saveData();
         }
-    }).catch(() => {});
+        if (typeof window.cancelCloudPush === 'function') {
+            window.cancelCloudPush('missing_missions');
+        }
+        return;
+    }
+
+    if (p.webPushSub && typeof window.scheduleCloudPush === 'function') {
+        let missingKey = todayKey + '|' + missingTitles.length;
+        if (p._cloudMissingKey !== missingKey) {
+            p._cloudMissingKey = missingKey;
+            if (typeof saveData === 'function') saveData();
+            if (typeof window.cancelCloudPush === 'function') {
+                window.cancelCloudPush('missing_missions');
+            }
+            let previewList = missingTitles.slice(0, 3).join(', ') + (missingTitles.length > 3 ? ` (+${missingTitles.length - 3} más)` : '');
+            window.scheduleCloudPush(
+                'missing_missions',
+                `INFO DE MISIÓN // FALTAN ${missingTitles.length} OBJETIVOS`,
+                `Pendientes hoy: ${previewList}. No completar la misión diaria resultará en una penalización apropiada.`,
+                45 * 60,
+                'sl-missing-ping-0'
+            );
+        }
+    }
 }
 
 function getTodayMissions(forcedDay = null) {
@@ -2070,8 +2103,11 @@ function startPersonalBoss(idx, asQuickTask = false) {
     b.pausedRemainingSecs = null;
     b.warned30s = false;
 
-        togglePomodoroKeepAliveAudio(true);
-    if (typeof window.scheduleCloudPush === 'function') {
+    togglePomodoroKeepAliveAudio(true);
+    if (typeof window.cancelCloudPush === 'function') {
+        window.cancelCloudPush('pomo_' + b.id);
+    }
+    if (typeof window.scheduleCloudPush === 'function' && p.webPushSub) {
         window.scheduleCloudPush('pomo_' + b.id, 'BLOQUE POMODORO COMPLETADO', `Inicia tu receso táctico en [${b.title}].`, firstBlock.mins * 60, 'pomo-end-' + b.id);
     }
     if ('serviceWorker' in navigator) {
@@ -2099,12 +2135,43 @@ window.togglePausePersonalBoss = function(idx) {
     if (!b.start || b.isQuickTask) return;
 
     if (b.pausedRemainingSecs) {
-        b.phaseEndsAt = Date.now() + (b.pausedRemainingSecs * 1000);
+        let remSecs = Math.max(1, Math.floor(b.pausedRemainingSecs));
+        b.phaseEndsAt = Date.now() + (remSecs * 1000);
         b.pausedRemainingSecs = null;
         togglePomodoroKeepAliveAudio(true);
+
+        let stIdx = (b.pomoStep || 0) % POMODORO_CYCLE_BLOCKS.length;
+        let blk = POMODORO_CYCLE_BLOCKS[stIdx];
+        let pushTitle = blk.mode === 'break' ? 'FIN DEL RECESO POMODORO' : 'BLOQUE POMODORO COMPLETADO';
+        let pushBody = blk.mode === 'break'
+            ? `Terminó tu receso en [${b.title}]. Inicia el siguiente bloque de estudio.`
+            : `Inicia tu receso táctico en [${b.title}].`;
+        let pushTag = (blk.mode === 'break' ? 'pomo-study-' : 'pomo-break-') + b.id;
+
+        if (typeof window.cancelCloudPush === 'function') window.cancelCloudPush('pomo_' + b.id);
+        if (typeof window.scheduleCloudPush === 'function' && p.webPushSub) {
+            window.scheduleCloudPush('pomo_' + b.id, pushTitle, pushBody, remSecs, pushTag);
+        }
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(reg => {
+                if (reg.active) {
+                    reg.active.postMessage({
+                        type: 'SL_SCHEDULE_REMINDERS',
+                        missionId: 'pomo_' + b.id,
+                        alerts: [{ delayMs: remSecs * 1000, title: pushTitle, body: pushBody, tag: pushTag }]
+                    });
+                }
+            }).catch(() => {});
+        }
         systemNotify(`▶️ Pomodoro reanudado: [${b.title}].`, "info");
     } else {
         b.pausedRemainingSecs = Math.max(1, Math.floor((b.phaseEndsAt - Date.now()) / 1000));
+        if (typeof window.cancelCloudPush === 'function') window.cancelCloudPush('pomo_' + b.id);
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(reg => {
+                if (reg.active) reg.active.postMessage({ type: 'SL_CANCEL_REMINDERS', missionId: 'pomo_' + b.id });
+            }).catch(() => {});
+        }
         systemNotify(`⏸️ Pomodoro en pausa: [${b.title}].`, "info");
     }
     saveData();
@@ -2149,7 +2216,18 @@ function evaluatePomodoroBackgroundTick() {
             b.warned30s = false;
             changed = true;
 
+            if (typeof window.cancelCloudPush === 'function') window.cancelCloudPush('pomo_' + b.id);
+
             if (nextBlock.mode === 'break') {
+                if (typeof window.scheduleCloudPush === 'function' && p.webPushSub) {
+                    window.scheduleCloudPush(
+                        'pomo_' + b.id,
+                        'FIN DEL RECESO POMODORO',
+                        `Terminaron tus ${nextBlock.mins} minutos de receso en [${b.title}]. Inicia tu siguiente bloque de estudio.`,
+                        nextBlock.mins * 60,
+                        `pomo-study-${b.id}`
+                    );
+                }
                 sendNativeSystemNotification(
                     "🛡️ ¡BLOQUE DE ESTUDIO COMPLETADO!",
                     `Empiezan tus ${nextBlock.mins} minutos de receso en [${b.title}]. Suelta los apuntes, hidrátate y descansa la vista.`,
@@ -2157,6 +2235,15 @@ function evaluatePomodoroBackgroundTick() {
                 );
                 systemNotify(`🛡️ ¡Asalto completado! Empiezan tus ${nextBlock.mins} minutos de receso (+1 Bloque acumulado).`, "success");
             } else {
+                if (typeof window.scheduleCloudPush === 'function' && p.webPushSub) {
+                    window.scheduleCloudPush(
+                        'pomo_' + b.id,
+                        'BLOQUE POMODORO COMPLETADO',
+                        `Inicia tu receso táctico en [${b.title}].`,
+                        nextBlock.mins * 60,
+                        `pomo-break-${b.id}`
+                    );
+                }
                 sendNativeSystemNotification(
                     "⚔️ ¡FIN DEL RECESO // NUEVO ASALTO!",
                     `Comienza el bloque de ${nextBlock.mins} minutos de estudio para [${b.title}]. Activa No Molestar y continúa.`,
@@ -2173,32 +2260,35 @@ function evaluatePomodoroBackgroundTick() {
 
     if (changed) {
         saveData();
-        renderBosses();
-    } else {
-        p.bosses.forEach((b, i) => {
-            if (!b.start || b.isQuickTask || !b.phaseEndsAt) return;
-            let timerEl = document.getElementById(`pomo-live-timer-${i}`);
-            let barEl = document.getElementById(`pomo-live-bar-${i}`);
-            let rem = b.pausedRemainingSecs ? b.pausedRemainingSecs : Math.max(0, Math.floor((b.phaseEndsAt - now) / 1000));
-            let stIdx = (b.pomoStep || 0) % POMODORO_CYCLE_BLOCKS.length;
-            let blk = POMODORO_CYCLE_BLOCKS[stIdx];
-            let totalSecs = b.phaseDurationSecs || (blk.mins * 60);
-            let pct = Math.min(100, Math.max(0, ((totalSecs - rem) / totalSecs) * 100));
-
-            if (timerEl) {
-                let mm = String(Math.floor(rem / 60)).padStart(2, '0');
-                let ss = String(rem % 60).padStart(2, '0');
-                timerEl.innerText = `[${b.pausedRemainingSecs ? '⏸️ PAUSADO' : (blk.mode === 'break' ? '☕ RECESO' : '🔥 ' + blk.label)}: ${mm}:${ss} • Bloques: ${b.blocksCompleted || 0}]`;
-            }
-            if (barEl) {
-                barEl.style.width = `${pct}%`;
-            }
-        });
+        if (!document.hidden) renderBosses();
+        return;
     }
+
+    if (document.hidden) return;
+
+    p.bosses.forEach((b, i) => {
+        if (!b.start || b.isQuickTask || !b.phaseEndsAt) return;
+        let timerEl = document.getElementById(`pomo-live-timer-${i}`);
+        let barEl = document.getElementById(`pomo-live-bar-${i}`);
+        let rem = b.pausedRemainingSecs ? b.pausedRemainingSecs : Math.max(0, Math.floor((b.phaseEndsAt - now) / 1000));
+        let stIdx = (b.pomoStep || 0) % POMODORO_CYCLE_BLOCKS.length;
+        let blk = POMODORO_CYCLE_BLOCKS[stIdx];
+        let totalSecs = b.phaseDurationSecs || (blk.mins * 60);
+        let pct = Math.min(100, Math.max(0, ((totalSecs - rem) / totalSecs) * 100));
+
+        if (timerEl) {
+            let mm = String(Math.floor(rem / 60)).padStart(2, '0');
+            let ss = String(rem % 60).padStart(2, '0');
+            timerEl.innerText = `[${b.pausedRemainingSecs ? '⏸️ PAUSADO' : (blk.mode === 'break' ? '☕ RECESO' : '🔥 ' + blk.label)}: ${mm}:${ss} • Bloques: ${b.blocksCompleted || 0}]`;
+        }
+        if (barEl) {
+            barEl.style.width = `${pct}%`;
+        }
+    });
 }
 
-if (window.pomodoroWatcherInterval) clearInterval(window.pomodoroWatcherInterval);
-window.pomodoroWatcherInterval = setInterval(evaluatePomodoroBackgroundTick, 1000);
+// Impulsado por el bucle maestro único startMasterSystemLoop() en js/core.js
+if (window.pomodoroWatcherInterval) { clearInterval(window.pomodoroWatcherInterval); window.pomodoroWatcherInterval = null; }
 
 function actBoss(idx) {
     if (!p.bosses || !p.bosses[idx]) return;
@@ -2214,6 +2304,12 @@ function actBoss(idx) {
         }
     }
 
+    if (typeof window.cancelCloudPush === 'function') window.cancelCloudPush('pomo_' + b.id);
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+            if (reg.active) reg.active.postMessage({ type: 'SL_CANCEL_REMINDERS', missionId: 'pomo_' + b.id });
+        }).catch(() => {});
+    }
     togglePomodoroKeepAliveAudio(false);
     let bonusMult = 1 + (blocks * 0.35);
     let finalXp = Math.floor((b.xp || 80) * bonusMult);
