@@ -58,8 +58,10 @@ function acceptFissure() {
     if (!activeFissure) return;
     let reward = {
         type: 'fissure',
+        title: activeFissure.title || 'Fisura Dimensional',
         xp: activeFissure.xp,
-        gold: activeFissure.gold
+        gold: activeFissure.gold,
+        timerMet: true
     };
     activeFissure = null;
     closeModal('fissure-modal');

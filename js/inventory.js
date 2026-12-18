@@ -7,7 +7,7 @@
    ========================================================================== */
 const RELIC_MECHANICS = {
     // --- 16 ARMAS ---
-    "eq_w_kim":          { pose: "Vanguardia de Espada",    passive: "Corte de Superviviente: +10% de ancho en la Zona Vital del Corte Dimensional." },
+    "eq_w_kim":          { pose: "Vanguardia de Espada",    passive: "Instinto de Superviviente: +12% prob. de Crítico automático al sellar en Rango S y +250 ms en Esquivar/Parry contra Jefes." },
     "eq_w_goblin":       { pose: "Asesino Invertido",       passive: "Paso Rápido: Otorga 8% de probabilidad de Esquivar (Dodge) daño en mazmorras." },
     "eq_w_razor":        { pose: "Asesino Invertido",       passive: "Desgarro Lycan: Cada ataque directo al Jefe le causa -25 HP extra por sangrado." },
     "eq_w_iron_mace":    { pose: "Berserker Colosal",       passive: "Rompecráneos: Tus ataques directos al Jefe tienen 28% de probabilidad de aturdirlo." },
@@ -16,25 +16,25 @@ const RELIC_MECHANICS = {
     "eq_w1":             { pose: "Asesino Kasaka",          passive: "Veneno y Parálisis de Kasaka: Retrasa los ataques del Jefe y le drena -35 HP cada turno." },
     "eq_w_killer":       { pose: "Asesino Carmesí",         passive: "Perforador de Placas: Tus ataques directos hacen el DOBLE de daño (x2) contra Jefes Rango B, A, S y SSS." },
     "eq_w_halberd":      { pose: "Lancero Imperial",        passive: "Alcance de Caballería: Si Igris o Tank están activos, sus ataques en choque hacen +45% de daño." },
-    "eq_w_baruka":       { pose: "Tormenta Hyakki",         passive: "Viento Élfico: Ralentiza un 20% la aguja del Corte Dimensional y otorga +18% de Evasión." },
+    "eq_w_baruka":       { pose: "Tormenta Hyakki",         passive: "Viento Élfico: +400 ms en Esquivar/Parry contra Jefes, +18% de Evasión y +20% prob. de Crítico en Rango S." },
     "eq_w_kargalgan":    { pose: "Canalizador Arcano",      passive: "Amplificador de Kargalgan: Duplica (x2) el poder de Tusk y reduce un 35% el costo de sus hechizos." },
     "eq_w_vulcan_club":  { pose: "Berserker Volcánico",     passive: "Impacto de Magma: Cada golpe tuyo sacude la mazmorra quemando -85 HP adicionales al Jefe." },
     "eq_w_scythe":       { pose: "Segador Abisal",          passive: "Cosecha de Almas: Cada misión o fase sellada te cura +25 HP y recarga +250 MP adicionales." },
     "eq_w_demon_daggers":{ pose: "Relámpago Gemelo",        passive: "Velocidad de Baran: Reduce 28% tu enfriamiento de ataque y cada golpe recarga +85 MP." },
     "eq_w_demon_sword":  { pose: "Esgrimista del Trueno",   passive: "Tormenta de Llamas Blancas: Cada turno cae un rayo automático que inflige -65 HP al Jefe." },
-    "eq_w_kamish":       { pose: "Calamidad de Kamish",     passive: "Ira del Dragón: Todo golpe en zona roja cuenta como Crítico Perfecto y reduce 35% la vida inicial de los Jefes." },
+    "eq_w_kamish":       { pose: "Calamidad de Kamish",     passive: "Ira del Dragón: Garantiza 100% Crítico automático (+15% EXP adicional) en Rango S y reduce 35% la vida inicial de los Jefes." },
 
     // --- ARMADURAS Y JOYERÍA DE 7 RANURAS ---
-    "eq_a_leather":      { silhouette: "Cazador Ligero",       passive: "Cuero Curtido: Reduce en -4 HP cualquier daño por fallo en el Corte Dimensional." },
+    "eq_a_leather":      { silhouette: "Cazador Ligero",       passive: "Cuero Curtido: Reduce en -3 HP el desgaste leve al declarar un fallo diario." },
     "eq_a_boots_e":      { silhouette: "Corredor Táctico",     passive: "Paso Firme: Reduce en -5 SP el costo de iniciar cualquier misión física o de limpieza." },
     "eq_g_low":          { silhouette: "Guantelete Ligero",    passive: "Puño de Acero: Daño físico -4% y +10% daño en golpes directos al Jefe." },
     "eq_a_serpento":     { silhouette: "Motociclista Blindado",passive: "Rey de Los Chorros: Las misiones de Tráfico cuestan 50% menos SP y pagan +35 G extra." },
     "eq_a_helm_d":       { silhouette: "Vanguardia de Acero",  passive: "Cráneo Blindado: Inmune al daño de trampas y bloquea -10 HP de daño de Jefes." },
     "eq_b_mid":          { silhouette: "Caballería Media",     passive: "Impulso Táctico: +8% Evasión y acelera un 6% tus desplazamientos en mazmorra." },
-    "eq_a_gloves_c":     { silhouette: "Cazador Escamado",     passive: "Agarre de Serpiente: Inmune al veneno de pantano (-0 HP en biomas tóxicos) y +10% precisión." },
+    "eq_a_gloves_c":     { silhouette: "Cazador Escamado",     passive: "Agarre de Serpiente: Inmune al veneno de pantano (-0 HP en biomas tóxicos) y +10% prob. de Crítico en Rango S." },
     "eq_a_assassin":     { silhouette: "Espectro de Sigilo",   passive: "Camuflaje de Taeshik: +20% de Evasión (Dodge) y los primeros 3 min de mazmorra no sufres daño ambiental." },
     "eq_a_mage_b":       { silhouette: "Túnica Arcana",        passive: "Tejido de Maná: Regenera +35 MP por minuto de forma pasiva para sostener a tus sombras." },
-    "eq_g_high":         { silhouette: "Guantelete Real",      passive: "Guantelete de Alto Rango: Daño físico -8% y ensancha +10% la zona crítica del Corte." },
+    "eq_g_high":         { silhouette: "Guantelete Real",      passive: "Guantelete de Alto Rango: Daño físico reducido, +300 ms en Esquivar/Parry contra Jefes y +15% prob. de Crítico en Rango S." },
     "eq_h_crimson":      { silhouette: "Yelmo Carmesí",        passive: "Casco del Caballero Carmesí: Daño físico -15% y +80 HP de vitalidad máxima." },
     "eq_a1":             { silhouette: "Armadura de Igris",    passive: "Pacto del Caballero Rojo: Igris consume 0 MP/min mientras lleves esta pechera y su activa cuesta -110 MP." },
     "eq_a_high_orc":     { silhouette: "Coloso Alto Orco",     passive: "Sed de Sangre Orca: Aumenta tu HP Máximo en +150 HP adicionales y +30% daño físico." },
@@ -573,7 +573,9 @@ function buildCartenonInspectorHTML(item, count = 1) {
     let rankLabel = item.rank || "A";
     let stackTag = count > 1 ? ` <span class="ct-cyan-Runic">(x${count})</span>` : '';
 
-    let rawSentences = (item.desc || "").split(/(?<=\.)\s+/);
+    const dbRef = (typeof shopDB !== 'undefined' && Array.isArray(shopDB)) ? shopDB.find(x => x.id === item.id) : null;
+    const liveDesc = (dbRef && dbRef.desc) ? dbRef.desc : (item.desc || "");
+    let rawSentences = liveDesc.split(/(?<=\.)\s+/);
     let paragraphsHtml = rawSentences.map(s => `<div class="ct-desc-line">${formatCartenonDesc(s)}</div>`).join('');
 
     let statsRow = "";
@@ -1637,7 +1639,9 @@ function useItem(idx) {
     let isMajorRitualItem = ["c_mercy", "c_magma_heart", "c_zero_serum", "c_void_blood", "c_hourglass", "c_star_drop", "c7", "c_world_fruit", "p_white_tiger_pass", "p_red_hearthstone", "p_high_mana_ore", "p_lycan_bandage"].includes(item.id) || isMicroPhysical;
 
     if (isMajorRitualItem && !item._ritualConfirmed) {
-        return openCartenonConsumableRitual(item, formatCartenonDesc(item.desc), () => {
+        const dbMatch = (typeof shopDB !== 'undefined' && Array.isArray(shopDB)) ? shopDB.find(x => x.id === item.id) : null;
+        const descText = (dbMatch && dbMatch.desc) ? dbMatch.desc : (item.desc || '');
+        return openCartenonConsumableRitual(item, formatCartenonDesc(descText), () => {
             item._ritualConfirmed = true;
             useItem(idx);
         }, isMicroPhysical);
@@ -1720,6 +1724,7 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         systemNotify(`Latido del Berserker: -35 SP convertidos en +${heal} HP.`, "danger");
     } else if (item.id === "c_antidote") {
         p.sleepDebt = false;
+        p.lateNightSevereDebt = false;
         p.sleepCheatNextMorning = false;
         p.intBlockedUntil = null;
         let heal = Math.max(30, Math.floor(maxHP * 0.20));
@@ -1759,10 +1764,13 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
     } else if (item.id === "c_wisteria") {
         p.hazardImmunityUntil = now + (2 * 3600000);
         systemNotify("🌸 Incienso de Glicinas: Inmune a veneno, fuego y presión abisal en mazmorras por 2H.", "success");
-} else if (item.id === "c_kandiaru_eye") {
+    } else if (item.id === "c_kandiaru_eye") {
         p.mp = Math.min(maxMP, (p.mp || 0) + 850);
-        p.nextSlashWiden = true;
-        systemNotify("🧿 Clarividencia de Kandiaru: +850 MP y Zona Vital ampliada al doble en tu próximo Corte.", "purple");
+        p.autoCritSealCharges = (p.autoCritSealCharges || 0) + 2;
+        p.rankSXpBonusCharges = (p.rankSXpBonusCharges || 0) + 2;
+        p.parryWindowBuffUntil = Math.max(p.parryWindowBuffUntil || 0, now + (2 * 3600000));
+        p.parryWindowBuffMs = Math.max(p.parryWindowBuffMs || 0, 400);
+        systemNotify("🧿 Clarividencia de Kandiaru: +850 MP, 2 sellos Rango S con Crítico automático (+15% EXP) y +400 ms en Esquivar/Parry por 2H.", "purple");
     } else if (item.id === "c_phoenix") {
         p.hp = Math.min(maxHP, p.hp + 60);
         p.sp = Math.min(100, p.sp + 60);
@@ -1792,19 +1800,20 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         systemNotify("🧘 Reajuste Vertebral completado: Bloqueos de INT purgados y +18 SP.", "success");
     } else if (item.id === "c_breathing") {
         p.mp = Math.min(maxMP, (p.mp || 0) + 160);
-        p.nextSlashWiden = true;
-        systemNotify("🫁 Respiración Total: +160 MP y Zona Vital ampliada (+15%) en tu próximo corte.", "purple");
+        p.nextSealCritBonus = Math.max(p.nextSealCritBonus || 0, 0.35);
+        p.rankSXpBonusCharges = (p.rankSXpBonusCharges || 0) + 1;
+        systemNotify("🫁 Respiración Total: +160 MP, +35% probabilidad de Crítico y +15% EXP en tu próximo sello de Rango S.", "purple");
     } else if (item.id === "c_eye_drops") {
         p.nextBossCrit = true;
         systemNotify("👁️‍🗨️ Gotas Oculares: Golpe crítico garantizado en tu próximo ataque directo a Jefe.", "gold");
     } else if (item.id === "c_cold_splash") {
         p.sp = Math.min(100, p.sp + 20);
-        p.nextSlashSlow = true;
-        systemNotify("🌊 Choque Térmico Facial: +20 SP y aguja ralentizada un 35% en tu próximo corte.", "success");
+        p.parryWindowBuffUntil = Math.max(p.parryWindowBuffUntil || 0, now + 3600000);
+        p.parryWindowBuffMs = Math.max(p.parryWindowBuffMs || 0, 300);
+        systemNotify("🌊 Choque Térmico Facial: +20 SP y +300 ms en la ventana de Esquivar/Parry contra Jefes durante 1H.", "success");
     } else if (item.id === "c_adrenaline") {
         p.adrenalineDodgeUntil = now + 3600000;
-        p.nextSlashFast = true;
-        systemNotify("💉 Adrenalina Cinética: +15% Evasión en mazmorra durante 1 Hora.", "stamina");
+        systemNotify("💉 Adrenalina Cinética: +15% Evasión y +250 ms en Esquivar/Parry en mazmorras durante 1 Hora.", "stamina");
     } else if (item.id === "c_sage_tea") {
         p.sageTeaFocusMp = true;
         systemNotify("🍵 Infusión del Sabio preparada: Tu próxima sesión en la Cámara de Focus otorgará +180 MP adicionales al sellarla.", "purple");
@@ -2040,8 +2049,8 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         systemNotify("🎸 Clásicos Inmortales: +20 HP y -50% costo de SP por 1 Hora.", "gold");
     } else if (item.id === "v1") {
         p.sp = Math.min(100, p.sp + 35);
-        p.nextSlashSlow = true;
-        systemNotify("📱 Descompresión Mental: +35 SP y aguja ralentizada en tu próximo Corte.", "success");
+        p.rankSXpBonusCharges = (p.rankSXpBonusCharges || 0) + 1;
+        systemNotify("📱 Descompresión Mental: +35 SP y +15% EXP adicional en tu próximo sello de Rango S.", "success");
     } else if (item.id === "v_snack") {
         p.hp = Math.min(maxHP, p.hp + 15);
         p.lunchRegen = (p.lunchRegen || 0) + 30;
@@ -2064,9 +2073,11 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         p.zeroMpDrainUntil = now + (25 * 60000);
         systemNotify("🎙️ Voz de Mando: +200 MP y 0 drenaje sombrío durante 25 minutos.", "purple");
     } else if (item.id === "v_ibispaint") {
-        p.nextSlashWiden = true;
         p.mp = Math.min(maxMP, (p.mp || 0) + 180);
-        systemNotify("✏️ Trazo Preciso: Zona Vital ensanchada en tu próximo Corte y +180 MP.", "purple");
+        p.autoCritSealCharges = (p.autoCritSealCharges || 0) + 1;
+        p.parryWindowBuffUntil = Math.max(p.parryWindowBuffUntil || 0, now + 3600000);
+        p.parryWindowBuffMs = Math.max(p.parryWindowBuffMs || 0, 350);
+        systemNotify("✏️ Trazo Preciso: +180 MP, 1 sello Rango S con Crítico automático y +350 ms en Esquivar/Parry por 1H.", "purple");
 } else if (item.id === "v_capcut") {
         let adv = (typeof window.advanceNonTelemetryMissions === "function") ? window.advanceNonTelemetryMissions(20) : 0;
         p.mp = Math.min(maxMP, (p.mp || 0) + 120);

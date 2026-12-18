@@ -13,7 +13,7 @@ const COMMANDERS_META = {
         activeCost: 240,
         activeName: 'Tajo Carmesí del Monarca',
         reqText: 'Niv. 40 (Cambio de Clase)',
-        passiveDesc: 'Otorga +4% EXP y +4% Oro por cada nivel de Igris, ensancha +12% el núcleo crítico del Corte Dimensional y en Choques de Jefe ejecuta estocadas automáticas cada turno.',
+        passiveDesc: 'Otorga +4% EXP y +4% Oro por cada nivel de Igris, suma +20% de probabilidad de Crítico al sellar en Rango S y en Choques de Jefe ejecuta estocadas automáticas cada turno.',
         activeDesc: 'En el Sello: Parte el núcleo con Crítico Perfecto garantizado. En Pomodoro / Rutina: Activa Concentración del Caballero (+50% EXP en tu bloque actual de estudio, -20 Fatiga y cobro diario de Oro del gremio).'
     },
     tank: {
@@ -41,7 +41,7 @@ const COMMANDERS_META = {
         activeCost: 270,
         activeName: 'Grito de Provocación Total',
         reqText: 'Niv. 52 o STR 4.00',
-        passiveDesc: 'Absorbe el 80% de todo daño en Mazmorras o fallos de Corte. Cada vez que bloquea un ataque de Jefe por ti, su escudo suelta chispas doradas (+15 G).',
+        passiveDesc: 'Absorbe el 80% de todo daño en Mazmorras y bloquea el primer [FALLÉ HOY] diario con 0 HP perdido. Cada vez que bloquea un ataque de Jefe por ti, su escudo suelta chispas doradas (+15 G).',
         activeDesc: 'Golpea su escudo forzando una Fisura Rango A con TRIPLE botín de Oro, descarga -35 de FATIGA y te vuelve 100% inmune a perder vida durante 20 minutos.'
     },
     tusk: {
@@ -230,8 +230,8 @@ function getCommanderDynamicText(cmdId) {
         let nextGold = getIgrisNextGoldReward();
         let goldLabel = nextGold > 0 ? `+${nextGold} G limpios hoy (Escala: 75/40/25/0 G)` : `0 G (Límite diario alcanzado)`;
         return {
-            passive: `Otorga <b style="color:#7dd3fc;">+${expGoldPct}% EXP y +${expGoldPct}% Oro</b> (Niv.${lvl}), ensancha <b style="color:#7dd3fc;">+12%</b> el núcleo crítico del Corte y en Choques de Jefe lanza tajos automáticos de <b style="color:#7dd3fc;">-${clashDmg} HP</b>.`,
-            active: `En el Sello: Parte el núcleo con Crítico Perfecto. Fuera del Sello: Activa Concentración del Caballero (<b style="color:#e0f2fe;">-20 Fatiga, +${45 + (bonus * 12)} XP</b> y <b style="color:#e0f2fe;">${goldLabel}</b> sin alterar tus tiempos reales).`
+            passive: `Otorga <b style="color:#7dd3fc;">+${expGoldPct}% EXP y +${expGoldPct}% Oro</b> (Niv.${lvl}), suma <b style="color:#7dd3fc;">+15% prob. de Crítico</b> al sellar en Rango S y en Choques de Jefe lanza tajos automáticos de <b style="color:#7dd3fc;">-${clashDmg} HP</b>.`,
+            active: `En Evaluación: Garantiza Sello Crítico Perfecto en Rango S. Fuera de Evaluación: Activa Concentración del Caballero (<b style="color:#e0f2fe;">-20 Fatiga, +${45 + (bonus * 12)} XP</b> y <b style="color:#e0f2fe;">${goldLabel}</b> sin alterar tus tiempos reales).`
         };
     }
     if (cmdId === 'tank') {
@@ -247,7 +247,7 @@ function getCommanderDynamicText(cmdId) {
         let immMins = 20 + (bonus * 4);
         let fatRelief = Math.min(100, 35 + (bonus * 4));
         return {
-            passive: `Absorbe el <b style="color:#7dd3fc;">80% de todo daño</b> en Mazmorras o fallos de Corte. Cada vez que bloquea un golpe de Jefe por ti, suelta chispas de maná (<b style="color:#7dd3fc;">+15 G</b>).`,
+            passive: `Absorbe el <b style="color:#7dd3fc;">80% de todo daño</b> en Mazmorras y bloquea tu <b style="color:#7dd3fc;">primer fallo diario (0 HP)</b>. Cada vez que bloquea un golpe de Jefe por ti, suelta chispas de maná (<b style="color:#7dd3fc;">+15 G</b>).`,
             active: `Golpea su escudo forzando una Fisura Rango A con <b style="color:#e0f2fe;">TRIPLE botín</b>, descarga <b style="color:#e0f2fe;">-${fatRelief} de FATIGA</b> y te vuelve 100% inmune al daño por <b style="color:#e0f2fe;">${immMins} min</b>.`
         };
     }
@@ -256,7 +256,7 @@ function getCommanderDynamicText(cmdId) {
         let fbXp = 150 + (bonus * 30);
         let fbGold = 65 + (bonus * 15);
         return {
-            passive: `Magia de Gravedad Cero: Reduce un <b style="color:#7dd3fc;">${spDisc}% la FATIGA</b> de todas tus misiones, ralentiza 30% la aguja del Corte y acelera 20% los relojes de mazmorra (Niv.${lvl}).`,
+            passive: `Magia de Gravedad Cero: Reduce un <b style="color:#7dd3fc;">${spDisc}% la FATIGA</b> de todas tus misiones, otorga <b style="color:#7dd3fc;">+15% EXP en Rango S</b> y acelera 20% los relojes de mazmorra (Niv.${lvl}).`,
             active: `En Mazmorra: Incinera toda la fase actual al instante. En Rutina: Incinera tus misiones secundarias domésticas entregando su EXP/Oro sin tocar la telemetría (o condensa <b style="color:#e0f2fe;">+${fbXp} XP y +${fbGold} G</b>).`
         };
     }
@@ -307,352 +307,562 @@ function selectShowcaseCommander(cmdId) {
 }
 
 /* ==========================================================================
-   5. MOTOR ANTI-TRAMPAS: CANALIZACIÓN DE PULSO Y CORTE DIMENSIONAL
+   5. MOTOR DE EVALUACIÓN DE MISIÓN DE 1 TOQUE (OJO DE KANDIARU Y BITÁCORA OPCIONAL)
    ========================================================================== */
-let channelInterval = null;
-let channelProgress = 0;
-let slashAnimFrame = null;
-let slashPos = 0;
-let slashDir = 1;
-let slashSpeed = 1.65;
-let targetStart = 37;
-let targetWidth = 26;
+function getRankSCritChance() {
+    if (!p) return 0.10;
+    let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
+    if (hasEq("eq_w_kamish")) return 1.0;
+    if (p.autoCritSealCharges && p.autoCritSealCharges > 0) return 1.0;
 
-function generateMathCaptcha() {
-    resetSealModalToPhase1();
+    let agiVal = (p.stats && p.stats.agi) ? p.stats.agi : 1.0;
+    let dagLvl = (p.hunterSkills && p.hunterSkills.dagger_mastery) ? (p.hunterSkills.dagger_mastery.lvl || 1) : 1;
+    let igrisEquipped = p.equippedShadows && p.equippedShadows.includes('igris');
+
+    let chance = 0.10 + Math.min(0.16, Math.max(0, (agiVal - 1) * 0.02)) + (dagLvl * 0.015);
+    if (igrisEquipped) chance += 0.15;
+    if (hasEq("eq_w_kim")) chance += 0.12;
+    if (hasEq("eq_g_high")) chance += 0.15;
+    if (hasEq("eq_w_baruka")) chance += 0.20;
+    if (hasEq("eq_a_gloves_c")) chance += 0.10;
+    if (p.nextSealCritBonus && p.nextSealCritBonus > 0) chance += p.nextSealCritBonus;
+
+    return Math.min(1.0, Math.max(0, chance));
+}
+window.getRankSCritChance = getRankSCritChance;
+
+function isIronBlockingFailureToday() {
+    if (!p) return false;
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    let ironActive = (p.equippedShadows && p.equippedShadows.includes('iron')) ||
+                     (p.shadowArmy && p.shadowArmy.iron && p.shadowArmy.iron.active);
+    let ironImmune = !!(p.ironImmunityUntil && Date.now() < p.ironImmunityUntil);
+    return (ironActive && p.ironFailBlockDay !== currentDayStr) || ironImmune;
 }
 
-function resetSealModalToPhase1() {
-    ensureShadowStructure();
-    clearInterval(channelInterval);
-    if (slashAnimFrame) cancelAnimationFrame(slashAnimFrame);
-    channelProgress = 0;
-
-    let p1 = document.getElementById('seal-phase-1');
-    let p2 = document.getElementById('seal-phase-2');
-    let bar = document.getElementById('channel-bar-fill');
-    let lbl = document.getElementById('channel-bar-label');
-    let fx = document.getElementById('igris-slash-fx');
-
-    if (p1) p1.style.display = 'block';
-    if (p2) p2.style.display = 'none';
-    if (bar) bar.style.width = '0%';
-    if (lbl) lbl.innerText = 'SINCRONIZACIÓN: 0%';
-    if (fx) fx.style.display = 'none';
-
-    let honorWrap = document.getElementById('sl-honor-proof-wrap');
-    if (!honorWrap && p1) {
-        honorWrap = document.createElement('div');
-        honorWrap.id = 'sl-honor-proof-wrap';
-        honorWrap.style.cssText = 'margin: 10px 0;';
-        p1.insertBefore(honorWrap, p1.firstChild);
+function getOptionalBitacoraPresets(reward) {
+    let presets = ['Objetivo cumplido hoy', 'Directiva completada con enfoque'];
+    if (!reward) return presets;
+    let id = reward.id || '';
+    if (id.startsWith('sched_')) {
+        presets = ['Asistencia y apuntes de clase', 'Repaso y ejercicios vistos'];
+    } else if (id === 'm_workout') {
+        presets = ['Flexiones y rutina matutina', 'Entrenamiento de fuerza completo'];
+    } else if (id === 'm_phys') {
+        presets = ['Revisión de cadena y frenos', 'Chequeo de aceite y luces'];
+    } else if (id === 'm_clean') {
+        presets = ['Cuarto ordenado y mochila lista', 'Cama tendida y escritorio limpio'];
+    } else if (id.includes('traffic')) {
+        presets = ['Tránsito Los Chorros superado', 'Ruta completada sin incidentes'];
+    } else if (id === 'm_work') {
+        presets = ['Jornada laboral completada', 'Operaciones del turno cerradas'];
+    } else if (id === 'm_creative') {
+        presets = ['Avance de edición / dibujo', 'Práctica de guion y doblaje'];
+    } else if (reward.type === 'study') {
+        presets = ['Sesión de Focus sin distracciones', 'Repaso cognitivo completado'];
     }
 
-    if (honorWrap) {
-        let needsHonor = pendingReward && (pendingReward.type === 'routine' || pendingReward.type === 'study' || pendingReward.type === 'penalty');
-        if (needsHonor) {
-            let promptLabel = 'BITÁCORA DE HONOR (Describe en 2+ palabras qué hiciste hoy):';
-            if (pendingReward.id && pendingReward.id.startsWith('sched_')) {
-                promptLabel = 'BITÁCORA DE ACADEMIA (Escribe el tema visto hoy en clase):';
-            } else if (pendingReward.id === 'm_workout') {
-                promptLabel = 'BITÁCORA FÍSICA (Ejercicios o series completadas hoy):';
-            } else if (pendingReward.id === 'm_phys') {
-                promptLabel = 'BITÁCORA SERPENTO (Qué revisaste o ajustaste en la moto):';
-            }
-                        let presets = ['Tarea completada hoy', 'Objetivo cumplido al 100%'];
-            if (pendingReward.id && pendingReward.id.startsWith('sched_')) {
-                presets = ['Asistencia y apuntes de clase', 'Repaso y ejercicios vistos'];
-            } else if (pendingReward.id === 'm_workout') {
-                presets = ['Flexiones y rutina matutina', 'Entrenamiento de fuerza completo'];
-            } else if (pendingReward.id === 'm_phys') {
-                presets = ['Revisión de cadena y frenos', 'Chequeo de aceite y luces'];
-            } else if (pendingReward.id === 'm_clean') {
-                presets = ['Cuarto ordenado y mochila lista', 'Cama tendida y escritorio limpio'];
-            } else if (pendingReward.id && pendingReward.id.includes('traffic')) {
-                presets = ['Tránsito Los Chorros superado', 'Ruta completada sin incidentes'];
-            } else if (pendingReward.id === 'm_work') {
-                presets = ['Jornada laboral completada', 'Operaciones del turno cerradas'];
-            } else if (pendingReward.id === 'm_creative') {
-                presets = ['Avance de edición / dibujo', 'Práctica de guion y doblaje'];
-            }
+    if (p && Array.isArray(p.honorLogs)) {
+        let lastForId = p.honorLogs.find(l => l.id === (reward.id || reward.type));
+        if (lastForId && lastForId.note && !presets.includes(lastForId.note)) {
+            presets.unshift(lastForId.note);
+        }
+    }
+    return presets.slice(0, 3);
+}
 
-            if (Array.isArray(p.honorLogs)) {
-                let lastForId = p.honorLogs.find(l => l.id === (pendingReward.id || pendingReward.type));
-                if (lastForId && lastForId.note && !presets.includes(lastForId.note)) {
-                    presets.unshift(lastForId.note);
-                }
-            }
+window.toggleOptionalBitacora = function(forceOpen = null) {
+    let wrap = document.getElementById('sl-optional-bitacora-wrap');
+    let btn = document.getElementById('btn-toggle-bitacora');
+    if (!wrap) return;
+    let willShow = (forceOpen !== null) ? !!forceOpen : (wrap.style.display === 'none');
+    wrap.style.display = willShow ? 'block' : 'none';
+    if (btn) {
+        btn.textContent = willShow ? '− Ocultar nota de Bitácora' : '+ Añadir nota a Bitácora';
+    }
+    if (willShow) {
+        let inp = document.getElementById('sl-honor-proof-input');
+        if (inp) inp.focus();
+    }
+};
 
-            let chipsHtml = presets.slice(0, 3).map(txt => {
-                let safe = txt.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                return `<span class="sl-honor-chip" onclick="let i=document.getElementById('sl-honor-proof-input'); if(i){ i.value='${safe}'; i.focus(); } if(typeof playSystemSound==='function') playSystemSound('type');">${txt}</span>`;
-            }).join('');
+function captureOptionalBitacoraNote() {
+    if (!pendingReward) return;
+    let inp = document.getElementById('sl-honor-proof-input');
+    if (inp) {
+        let val = (inp.value || '').trim();
+        if (val.length > 0) {
+            pendingReward.honorNote = val;
+        }
+    }
+}
 
-            honorWrap.style.display = 'block';
-            honorWrap.innerHTML = `
-                <div style="font-family:'Share Tech Mono', monospace; font-size:0.74em; color:#bae6fd; margin-bottom:5px; text-align:left;">[${promptLabel}]</div>
-                <input type="text" id="sl-honor-proof-input" class="input-dark" style="margin:0; padding:10px; font-size:0.88em; border-color:#7dd3fc; text-align:left;" placeholder="Registro obligatorio ante el Sistema..." autocomplete="off">
-                <div class="sl-honor-chips-row">${chipsHtml}</div>
+function recordHonorNoteIfPresent(notePrefix = '') {
+    if (!pendingReward || !p || !pendingReward.honorNote) return;
+    let cleanNote = String(pendingReward.honorNote).trim();
+    if (!cleanNote) return;
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    if (!Array.isArray(p.honorLogs)) p.honorLogs = [];
+    let tStamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    p.honorLogs.unshift({
+        date: currentDayStr,
+        time: tStamp,
+        id: pendingReward.id || pendingReward.type,
+        note: notePrefix ? `${notePrefix} ${cleanNote}` : cleanNote
+    });
+    if (p.honorLogs.length > 35) p.honorLogs = p.honorLogs.slice(0, 35);
+}
+
+function populateMissionEvaluationModal() {
+    ensureShadowStructure();
+    if (!pendingReward || !p) return;
+
+    let now = Date.now();
+    let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
+
+    let mObj = null;
+    if (pendingReward.type === 'routine' && pendingReward.id) {
+        let todayList = (typeof getTodayMissions === 'function') ? getTodayMissions() : [];
+        mObj = todayList.find(x => x.id === pendingReward.id) ||
+               ((typeof baseMissions !== 'undefined') ? baseMissions.find(x => x.id === pendingReward.id) : null);
+    }
+
+    let isTelem = !!(pendingReward.isTelemetry || (mObj && typeof isTelemetryMission === 'function' && isTelemetryMission(mObj)));
+    let missionTitle = pendingReward.title || (mObj ? mObj.title : 'Directiva del Sistema');
+    let typeTag = '[ DIRECTIVA DEL SISTEMA ]';
+
+    if (pendingReward.type === 'penalty') {
+        missionTitle = pendingReward.title || 'Directiva de Supervivencia';
+        typeTag = '[ ZONA DE PENALIZACIÓN ]';
+    } else if (pendingReward.type === 'return_warmup') {
+        missionTitle = pendingReward.title || 'Calentamiento de Recalibración (5 min)';
+        typeTag = '[ PROTOCOLO DE RETORNO // OPCIONAL ]';
+    } else if (pendingReward.type === 'study') {
+        missionTitle = pendingReward.title || `Cámara de Focus (${pendingReward.mins || 25} min)`;
+        typeTag = '[ CÁMARA DE FOCUS // INMERSIÓN ]';
+    } else if (pendingReward.type === 'boss') {
+        let bObj = (p.bosses && p.bosses[pendingReward.idx]) ? p.bosses[pendingReward.idx] : null;
+        missionTitle = pendingReward.title || (bObj ? bObj.title : 'Amenaza Personal');
+        typeTag = '[ AMENAZA PERSONAL // POMODORO ]';
+    } else if (pendingReward.type === 'daily_event') {
+        missionTitle = pendingReward.title || (p.activeEvent && p.activeEvent.title) || 'Incursión Sorpresa';
+        typeTag = '[ ANOMALÍA INESPERADA ]';
+    } else if (pendingReward.type === 'fissure') {
+        missionTitle = pendingReward.title || 'Fisura Dimensional';
+        typeTag = '[ FISURA DE EMERGENCIA ]';
+    } else if (pendingReward.type === 'routine') {
+        typeTag = isTelem ? '[ TELEMETRÍA SINCRONIZADA ]' : '[ DIRECTIVA DE RUTINA DIARIA ]';
+    }
+    pendingReward.title = missionTitle;
+
+    // Cálculo de vista previa de recompensas Rango S
+    let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
+    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
+    let rankSXpMult = 1.0;
+    if (hasEq("eq_w_kamish")) rankSXpMult *= 1.15;
+    if (p.equippedShadows && p.equippedShadows.includes('tusk')) rankSXpMult *= 1.15;
+    if (p.rankSXpBonusCharges && p.rankSXpBonusCharges > 0) rankSXpMult *= 1.15;
+
+    let voidMult = (p.voidXpBuffUntil && now < p.voidXpBuffUntil) ? 2.0 : 1.0;
+    if (p._arcPrismUntil && now < p._arcPrismUntil) voidMult *= 1.5;
+    if (p._arcEclipseActive && now < p._arcEclipseActive) voidMult *= 2.5;
+    if (p.circadianXpBuffUntil && now < p.circadianXpBuffUntil) voidMult *= 1.10;
+    if (p.demonBloodUntil && now < p.demonBloodUntil) voidMult *= 1.25;
+    let copperFocusMult = (pendingReward.type === 'study' && hasEq("eq_acc_copper")) ? 1.25 : 1.0;
+    let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
+    let wolfStudyXpMult = (pendingReward.type === 'study' && hasWolfTitle) ? 1.05 : 1.0;
+
+    let previewXP = Math.floor((pendingReward.xp || 0) * igrisBuff * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult);
+
+    let previewGold = 0;
+    if ((p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) && (pendingReward.gold || 0) > 0) {
+        previewGold = Math.floor((pendingReward.gold || 0) * 3 * igrisBuff) + 90;
+    } else {
+        let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
+        let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((35 + ((beruLvl - 1) * 3)) / 100)) : 1.0;
+        let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.15 : 1.0;
+        let taxRate = (p._arcGildedUntil && now < p._arcGildedUntil) ? 1.0 : GOLD_NERF;
+        previewGold = Math.floor((pendingReward.gold || 0) * igrisBuff * beruGoldMult * wolfGoldMult * taxRate);
+    }
+    let availOrcs = (typeof getAvailableInfantryCount === "function") ? getAvailableInfantryCount('orcs') : 0;
+    if (pendingReward.stat === 'str' && availOrcs > 0) {
+        previewGold += Math.floor(availOrcs * (hasEq("eq_acc_metus") ? 4.5 : 3));
+    }
+    if (pendingReward.id && pendingReward.id.includes('traffic') && hasEq("eq_a_serpento")) previewGold += 35;
+    if (pendingReward.type === 'routine' && hasEq("eq_acc_silver")) previewGold += 25;
+
+    let previewMP = (pendingReward.type === 'study') ? ((pendingReward.mins === 25) ? 110 : 35) : 25;
+    if (pendingReward.type === 'study' && hasWolfTitle) previewMP = Math.floor(previewMP * 1.40);
+    if (hasEq("eq_w_scythe")) previewMP += 250;
+    if (pendingReward.type === 'study' && hasEq("eq_acc_copper")) previewMP += 120;
+    if (pendingReward.type === 'study' && p.sageTeaFocusMp) previewMP += 180;
+
+    let typeTagEl = document.getElementById('eval-mission-type-tag');
+    let nameEl = document.getElementById('eval-mission-name');
+    let rewRowEl = document.getElementById('eval-mission-rewards');
+    let critHintEl = document.getElementById('eval-crit-hint');
+
+    if (typeTagEl) typeTagEl.textContent = typeTag;
+    if (nameEl) nameEl.textContent = missionTitle;
+
+    if (rewRowEl) {
+        if (pendingReward.type === 'penalty') {
+            rewRowEl.innerHTML = `
+                <span class="sl-eval-rew-pill">RESTAURA 35 HP / 50 SP</span>
+                <span class="sl-eval-rew-pill gold-pill">LIBERA PENALIZACIÓN</span>
             `;
-
         } else {
-            honorWrap.style.display = 'none';
-            honorWrap.innerHTML = '';
+            let pills = [];
+            if (previewXP > 0) pills.push(`<span class="sl-eval-rew-pill">+${previewXP} XP</span>`);
+            if (previewGold > 0) pills.push(`<span class="sl-eval-rew-pill gold-pill">+${previewGold} G</span>`);
+            pills.push(`<span class="sl-eval-rew-pill mp-pill">+${previewMP} MP</span>`);
+            if (pendingReward.stat) {
+                const statNames = { str: 'STR', int: 'INT', agi: 'AGI' };
+                pills.push(`<span class="sl-eval-rew-pill">+0.05 ${statNames[pendingReward.stat] || pendingReward.stat.toUpperCase()}</span>`);
+            }
+            rewRowEl.innerHTML = pills.join('');
         }
     }
 
-    let holdBtn = document.getElementById('btn-hold-channel');
-    if (holdBtn && !holdBtn._touchCancelBound) {
-        holdBtn._touchCancelBound = true;
-        holdBtn.addEventListener('touchcancel', stopSealChannel, { passive: true });
+    let critChancePct = Math.round(getRankSCritChance() * 100);
+    if (critHintEl) {
+        if (pendingReward.type !== 'penalty') {
+            critHintEl.style.display = 'block';
+            let extraXpTag = rankSXpMult > 1.0 ? ` • Bono Rango S +${Math.round((rankSXpMult - 1) * 100)}% EXP activo` : '';
+            critHintEl.textContent = critChancePct >= 100
+                ? `[ CRÍTICO AUTOMÁTICO RANGO S GARANTIZADO (100%)${extraXpTag} ]`
+                : `[ Prob. Crítico Rango S: ${critChancePct}% (+15% EXP / +15 MP)${extraXpTag} ]`;
+        } else {
+            critHintEl.style.display = 'none';
+        }
     }
 
+    // Determinar si va a Modo A (1 toque directo) o Modo B (Ojo de Kandiaru 3 opciones)
+    let isInstantMode = true;
+    if (pendingReward.type === 'routine' && pendingReward.timerMet === false) {
+        isInstantMode = false;
+    }
+
+    let modeInstantEl = document.getElementById('eval-mode-instant');
+    let modeKandiaruEl = document.getElementById('eval-mode-kandiaru');
+    let readyBannerEl = document.getElementById('eval-ready-banner');
+    let kandiaruSubEl = document.getElementById('eval-kandiaru-sub');
+    let startTimerBtn = document.getElementById('btn-eval-start-timer');
+
+    if (modeInstantEl) modeInstantEl.style.display = isInstantMode ? 'block' : 'none';
+    if (modeKandiaruEl) modeKandiaruEl.style.display = isInstantMode ? 'none' : 'block';
+
+    if (isInstantMode && readyBannerEl) {
+        if (pendingReward.type === 'routine' && isTelem) {
+            readyBannerEl.textContent = `[ TELEMETRÍA REGISTRADA (${pendingReward.realMins || pendingReward.mins || 1} MIN) // LISTO PARA SELLAR ]`;
+        } else if (pendingReward.type === 'routine') {
+            readyBannerEl.textContent = `[ CRONÓMETRO CUMPLIDO // LISTO PARA SELLAR ]`;
+        } else {
+            readyBannerEl.textContent = `[ OBJETIVO VERIFICADO // SELLADO INSTANTÁNEO ]`;
+        }
+    }
+
+    if (!isInstantMode) {
+        if (kandiaruSubEl) {
+            if (!pendingReward.wasDeployed) {
+                kandiaruSubEl.textContent = 'Cronómetro no iniciado — Selecciona tu evaluación honesta (0 castigo por abrir):';
+            } else {
+                kandiaruSubEl.textContent = `Tiempo en reloj: ${pendingReward.elapsedMins || 0}/${pendingReward.reqMins || pendingReward.mins || 15} min — Selecciona tu evaluación honesta:`;
+            }
+        }
+
+        let metaSEl = document.getElementById('eval-meta-s');
+        let metaCEl = document.getElementById('eval-meta-c');
+        let metaFailEl = document.getElementById('eval-meta-fail');
+        let rankCXp = Math.max(1, Math.floor((pendingReward.xp || 0) * 0.40));
+        let ironBlocks = isIronBlockingFailureToday();
+
+        if (metaSEl) metaSEl.textContent = `100% Recompensa (+${previewXP} XP${previewGold > 0 ? ' • +' + previewGold + ' G' : ''} • +${previewMP} MP)`;
+        if (metaCEl) metaCEl.textContent = `+${rankCXp} XP (40%) • 0 Oro • +15 MP • 0 Daño • Protege Racha`;
+        if (metaFailEl) {
+            metaFailEl.textContent = ironBlocks
+                ? `0 XP • 0 Oro • 0 HP (🛡️ Iron bloquea tu primer fallo de hoy)`
+                : `0 XP • 0 Oro • -8 HP leves (Cierra la misión sin mentir)`;
+        }
+
+        if (startTimerBtn) {
+            startTimerBtn.style.display = (!pendingReward.wasDeployed && pendingReward.id) ? 'block' : 'none';
+        }
+    }
+
+    // Botón opcional de Igris (solo si está equipado y aún no tiene 100% de crítico garantizado)
     let igrisBtn = document.getElementById('btn-igris-slash');
     if (igrisBtn) {
         let igrisEquipped = p.equippedShadows && p.equippedShadows.includes('igris');
         let cost = getEffectiveActiveCost('igris');
-        igrisBtn.innerText = `ORDENAR A ${COMMANDERS_META.igris.name.toUpperCase()}: TAJO CARMESÍ (-${cost} MP)`;
-        igrisBtn.style.display = igrisEquipped ? 'block' : 'none';
+        igrisBtn.innerText = `⚔️ ORDENAR A ${COMMANDERS_META.igris.name.toUpperCase()}: CRÍTICO GARANTIZADO (-${cost} MP)`;
+        igrisBtn.style.display = (igrisEquipped && critChancePct < 100 && pendingReward.type !== 'penalty') ? 'block' : 'none';
     }
-}
 
-function validateHonorProofInput() {
-    let wrap = document.getElementById('sl-honor-proof-wrap');
-    if (!wrap || wrap.style.display === 'none') return true;
+    // Reiniciar sección de nota 100% opcional de Bitácora
     let inp = document.getElementById('sl-honor-proof-input');
-    if (!inp) return true;
-    let val = (inp.value || '').trim();
-    let words = val.split(/\s+/).filter(w => w.length >= 2);
-    if (val.length < 5 || words.length < 2 || /^(asdf|qwerty|1234|aaaa|xxxx)/i.test(val)) {
-        systemNotify("[OJO DE KANDIARU]: Debes registrar con honestidad qué realizaste (mínimo 2 palabras reales) antes de canalizar el sello.", "danger");
-        inp.focus();
-        return false;
+    if (inp) inp.value = pendingReward.honorNote || '';
+    toggleOptionalBitacora(false);
+
+    let chipsContainer = document.getElementById('sl-optional-bitacora-chips');
+    if (chipsContainer) {
+        let presets = getOptionalBitacoraPresets(pendingReward);
+        chipsContainer.innerHTML = presets.map(txt => {
+            let safe = txt.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            return `<span class="sl-honor-chip" onclick="let i=document.getElementById('sl-honor-proof-input'); if(i){ i.value='${safe}'; i.focus(); } if(typeof playSystemSound==='function') playSystemSound('type');">${txt}</span>`;
+        }).join('');
     }
-    if (pendingReward) {
-        pendingReward.honorNote = val;
-    }
-    return true;
 }
 
 function openSealModal(rewardData) {
     pendingReward = rewardData;
-    resetSealModalToPhase1();
+    populateMissionEvaluationModal();
     openModal('confirm-modal');
 }
 
 function abortSeal() {
-    clearInterval(channelInterval);
-    if (slashAnimFrame) cancelAnimationFrame(slashAnimFrame);
     pendingReward = null;
     closeModal('confirm-modal');
 }
 
+window.startTimerFromEvalModal = function() {
+    if (!pendingReward || !pendingReward.id) {
+        abortSeal();
+        return;
+    }
+    let targetId = pendingReward.id;
+    abortSeal();
+    if (typeof deployRoutineMission === 'function') {
+        deployRoutineMission(targetId);
+    }
+};
+
+window.confirmMissionEvaluation = function(choice) {
+    if (!pendingReward || !p) return;
+    captureOptionalBitacoraNote();
+
+    if (choice === 'C') {
+        executeSealRankC();
+    } else if (choice === 'FAIL') {
+        executeSealFailToday();
+    } else {
+        executeSealSuccess(false);
+    }
+};
+
 function completePenalty() {
-    openSealModal({ type: 'penalty' });
+    openSealModal({ type: 'penalty', title: 'Directiva de Supervivencia', timerMet: true });
 }
 
 function claimDailyEvent() {
     if (!p.activeEvent) return;
-    openSealModal({ 
-        type: 'daily_event', 
-        xp: p.activeEvent.xp || 60, 
-        gold: p.activeEvent.gold || 30 
+    openSealModal({
+        type: 'daily_event',
+        title: p.activeEvent.title || 'Incursión Sorpresa',
+        xp: p.activeEvent.xp || 60,
+        gold: p.activeEvent.gold || 30,
+        timerMet: true
     });
-}
-function startSealChannel(e) {
-    if (e && e.cancelable) e.preventDefault();
-    if (!validateHonorProofInput()) return;
-    clearInterval(channelInterval);
-
-    channelInterval = setInterval(() => {
-        channelProgress += 5;
-        let bar = document.getElementById('channel-bar-fill');
-        let lbl = document.getElementById('channel-bar-label');
-        if (bar) bar.style.width = `${Math.min(100, channelProgress)}%`;
-        if (lbl) lbl.innerText = `SINCRONIZACIÓN: ${Math.min(100, channelProgress)}%`;
-
-        if (channelProgress >= 100) {
-            clearInterval(channelInterval);
-            if (navigator.vibrate) navigator.vibrate(80);
-            if (typeof playSystemSound === "function") playSystemSound('purple');
-            startSlashPhase();
-        }
-    }, 45);
-}
-function stopSealChannel(e) {
-    if (e && e.cancelable) e.preventDefault();
-    clearInterval(channelInterval);
-    if (channelProgress < 100) {
-        channelProgress = 0;
-        let bar = document.getElementById('channel-bar-fill');
-        let lbl = document.getElementById('channel-bar-label');
-        if (bar) bar.style.width = '0%';
-        if (lbl) lbl.innerText = 'INTERRUMPIDO (MANTÉN PRESIONADO)';
-    }
-}
-
-let _slashComboStage = 1;
-let _slashComboRequired = 1;
-
-function startSlashPhase(keepComboStage = false) {
-    let p1 = document.getElementById('seal-phase-1');
-    let p2 = document.getElementById('seal-phase-2');
-    if (p1) p1.style.display = 'none';
-    if (p2) p2.style.display = 'block';
-
-    if (!keepComboStage) {
-        let isHighRankMission = pendingReward && (pendingReward.id === 'm_work' || pendingReward.id === 'm_traffic_vuelta' || (pendingReward.xp && pendingReward.xp >= 90));
-        _slashComboRequired = isHighRankMission ? 2 : 1;
-        _slashComboStage = 1;
-    }
-
-    let agiVal = (p && p.stats) ? p.stats.agi : 1.0;
-    let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
-    let tuskEquipped = p.equippedShadows && p.equippedShadows.includes('tusk');
-
-    let bonusWidth = Math.min(14, Math.floor((agiVal - 1) * 3));
-    if (tuskEquipped) bonusWidth += 8;
-    if (hasEq("eq_w_kim")) bonusWidth += 4;
-    if (hasEq("eq_a_gloves_c")) bonusWidth += 3;
-    if (hasEq("eq_g_high")) bonusWidth += 4;
-
-    targetWidth = Math.min(50, 24 + bonusWidth);
-    if (p.nextSlashWiden) {
-        targetWidth = Math.min(62, targetWidth + 12);
-        p.nextSlashWiden = false;
-    }
-    targetStart = Math.floor(Math.random() * (85 - targetWidth - 15)) + 15;
-
-    let baseSpd = tuskEquipped ? 1.3 : 1.75;
-    if (_slashComboStage === 2) baseSpd *= 1.18;
-    if (hasEq("eq_w_baruka")) baseSpd *= 0.80;
-    slashSpeed = Math.max(0.85, baseSpd - ((agiVal - 1) * 0.08));
-
-    if (p.nextSlashSlow) {
-        slashSpeed *= 0.65;
-        p.nextSlashSlow = false;
-    }
-    if (p.nextSlashFast) {
-        slashSpeed *= 1.15;
-        p.nextSlashFast = false;
-    }
-
-    slashPos = 0;
-    slashDir = 1;
-
-    let titleEl = document.getElementById('slash-modal-title');
-    if (titleEl) {
-        titleEl.innerText = _slashComboRequired > 1
-            ? `CORTE DIMENSIONAL (${_slashComboStage}/${_slashComboRequired})`
-            : `EJECUCIÓN DE SELLO`;
-    }
-
-    let zoneEl = document.getElementById('slash-target-zone');
-    if (zoneEl) {
-        zoneEl.style.left = `${targetStart}%`;
-        zoneEl.style.width = `${targetWidth}%`;
-    }
-
-    if (slashAnimFrame) cancelAnimationFrame(slashAnimFrame);
-    function animateCursor() {
-        slashPos += slashSpeed * slashDir;
-        if (slashPos >= 96) { slashPos = 96; slashDir = -1; }
-        if (slashPos <= 0)  { slashPos = 0;  slashDir = 1; }
-
-        let cur = document.getElementById('slash-cursor');
-        if (cur) cur.style.left = `${slashPos}%`;
-        slashAnimFrame = requestAnimationFrame(animateCursor);
-    }
-    animateCursor();
 }
 
 function triggerIgrisInstantSeal() {
-    if (!validateHonorProofInput()) return;
+    captureOptionalBitacoraNote();
     let cost = getEffectiveActiveCost('igris');
 
     if (!p || (p.mp || 0) < cost) {
         systemNotify(`Maná insuficiente para ordenar el Tajo Carmesí (Requiere ${cost} MP).`, "danger");
         return;
     }
-    clearInterval(channelInterval);
-    if (slashAnimFrame) cancelAnimationFrame(slashAnimFrame);
     closeModal('confirm-modal');
 
     p.sovereignCritDiscount = false;
     consumeMPFast(cost, () => {
         playCommanderUltCinematic('igris', () => {
-            systemNotify(`¡TAJO CARMESÍ DE ${COMMANDERS_META.igris.name.toUpperCase()}! Núcleo partido en dos con precisión absoluta.`, "purple");
+            systemNotify(`¡TAJO CARMESÍ DE ${COMMANDERS_META.igris.name.toUpperCase()}! Sello ejecutado con Crítico Perfecto.`, "purple");
             executeSealSuccess(true);
         });
     });
 }
 
-function validateAndSeal() {
-    if (slashAnimFrame) cancelAnimationFrame(slashAnimFrame);
-
-    let hitEnd = targetStart + targetWidth;
-    let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
-    let igrisEquipped = p && p.equippedShadows && p.equippedShadows.includes('igris');
-    let dagLvl = (p && p.hunterSkills && p.hunterSkills.dagger_mastery) ? p.hunterSkills.dagger_mastery.lvl : 1;
-    let critRatio = (igrisEquipped ? 0.45 : 0.35) + (dagLvl * 0.015) + (hasEq("eq_g_high") ? 0.08 : 0);
-    if (typeof gainHunterSkillXP === "function") gainHunterSkillXP('dagger_mastery', 1);
-    let critMargin = targetWidth * critRatio;
-    let critStart = targetStart + ((targetWidth - critMargin) / 2);
-    let critEnd = critStart + critMargin;
-
-    if (slashPos >= targetStart && slashPos <= hitEnd) {
-        if (_slashComboStage < _slashComboRequired) {
-            _slashComboStage++;
-            if (typeof playSystemSound === "function") playSystemSound('step_arrow');
-            if (navigator.vibrate) navigator.vibrate(45);
-            startSlashPhase(true);
-            return;
+/* ==========================================================================
+   6. PROCESAMIENTO DE RECOMPENSAS (RANGO S, RANGO C MÍNIMO VIABLE Y FALLO HONESTO)
+   ========================================================================== */
+function checkLevelUpAfterSeal(maxHP, currentDayStr) {
+    while (p.xp >= p.maxXp) {
+        p.level++;
+        p.xp -= p.maxXp;
+        p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
+        p.hp = maxHP;
+        p.sp = 100;
+        p.crystals = (p.crystals || 0) + 2;
+        if (p.fallenSoulsPendingNextLvl) {
+            p.fallenSoulsPendingNextLvl = false;
+            p.phoenixFeatherActive = currentDayStr;
+            p.arcticShield = (p.arcticShield || 0) + 120;
+            systemNotify("¡BENDICIÓN DE NIVEL ACTIVADA [Protección de las Almas Caídas]! «Jehová guardará tu salida y tu entrada» (Salmos 121:8). Seguro de vida celestial activo hoy y +120 de Escudo de Gracia.", "dungeon_major");
         }
-        let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
-        if (p.sealComboDay !== currentDayStr) {
-            p.sealComboDay = currentDayStr;
-            p.sealComboChain = 0;
-        }
-        p.sealComboChain = (p.sealComboChain || 0) + 1;
-        let isCrit = hasEq("eq_w_kamish") || (slashPos >= critStart && slashPos <= critEnd);
-        executeSealSuccess(isCrit);
-    } else {
-        p._arcCritChain = 0; p.sealComboChain = 0;
-        let ironEquipped = p && p.equippedShadows && p.equippedShadows.includes('iron');
-        let dmg = (p.cryoBuffUntil && Date.now() < p.cryoBuffUntil) ? 2.5 : 5;
-        if (ironEquipped) dmg = +(dmg * 0.25).toFixed(1);
-        if (hasEq("eq_a_leather")) dmg = Math.max(1, dmg - 2);
-        if (hasEq("eq_acc_gate")) dmg *= 0.5;
-        if (p.ironImmunityUntil && Date.now() < p.ironImmunityUntil) dmg = 0;
-
-        if (ironEquipped && dmg > 0 && !p._slashRetryGoldClaimed && Math.random() < 0.40) {
-            p._slashRetryGoldClaimed = true;
-            p.gold += 10;
-            systemNotify(`¡REBOTE DE BASTIÓN! ${COMMANDERS_META.iron.name} desvió el contraataque con su escudo y extrajo +10 G (Daño: -${dmg} HP).`, "gold");
-        } else {
-            systemNotify(`Corte desviado. La anomalía contraatacó tu apertura: -${dmg} HP`, "danger");
-        }
-
-        if (p && p.hp !== undefined) {
-            p.hp = Math.max(0, p.hp - dmg);
-            if (typeof updateHUD === "function") updateHUD();
-            saveData();
-            if (p.hp <= 0) return;
-        }
-        startSlashPhase();
+        systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM).`, "gold");
     }
 }
 
-/* ==========================================================================
-   6. PROCESAMIENTO DE RECOMPENSAS, RELIQUIAS Y BONO DE CRÍTICO
-   ========================================================================== */
-function executeSealSuccess(isCrit = false) {
+function isPastNightSealCurfew(nowDate, currentDayStr) {
+    let h = nowDate.getHours();
+    let m = nowDate.getMinutes();
+    let curMin = h * 60 + m;
+    if (curMin >= 270 && curMin < 1200) return false;
+    let continuousMins = (h < 5 ? h + 24 : h) * 60 + m;
+    let curfewMins = (typeof getEffectiveCurfewMins === "function") ? getEffectiveCurfewMins(currentDayStr) : (22 * 60);
+    return continuousMins >= curfewMins;
+}
+
+function executeSealRankC() {
     closeModal('confirm-modal');
     ensureShadowStructure();
-    p._slashRetryGoldClaimed = false;
+    if (!pendingReward || !p) return;
+
+    let now = Date.now();
+    let nowDate = new Date(now);
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr(nowDate) : nowDate.toDateString();
+    let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
+    let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
+
+    recordHonorNoteIfPresent('[RANGO C]');
+
+    let finalXP = Math.max(1, Math.floor((pendingReward.xp || 0) * 0.40));
+    let mpGain = 15;
+
+    let vigilOk = (typeof isNightVigilActiveNow === "function") ? isNightVigilActiveNow(nowDate) : (p.nightPassActive === currentDayStr);
+    if (isPastNightSealCurfew(nowDate, currentDayStr) && !vigilOk && !(p.stealthModeUntil && now < p.stealthModeUntil) && !isMercyActive()) {
+        finalXP = 0;
+        systemNotify("Maldición de Insomnio: Sellado fuera del toque de queda nocturno (+0 XP, 0 G). Tu Racha sigue protegida.", "danger");
+    }
+
+    if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
+    else {
+        p.xp += finalXP;
+        checkLevelUpAfterSeal(maxHP, currentDayStr);
+    }
+    p.mp = Math.min(maxMP, (p.mp || 0) + mpGain);
+
+    if (pendingReward.id) {
+        if (typeof cancelMissionNativeReminders === "function") {
+            cancelMissionNativeReminders(pendingReward.id);
+        }
+        if (p.activeMissions && p.activeMissions[pendingReward.id]) {
+            delete p.activeMissions[pendingReward.id];
+        }
+        if (!Array.isArray(p.completedToday)) p.completedToday = [];
+        if (!p.completedToday.includes(pendingReward.id)) {
+            p.completedToday.push(pendingReward.id);
+        }
+        if (p.rankCTodayDay !== currentDayStr || !Array.isArray(p.rankCToday)) {
+            p.rankCTodayDay = currentDayStr;
+            p.rankCToday = [];
+        }
+        if (!p.rankCToday.includes(pendingReward.id)) {
+            p.rankCToday.push(pendingReward.id);
+        }
+        if (Array.isArray(p.failedToday)) {
+            p.failedToday = p.failedToday.filter(x => x !== pendingReward.id);
+        }
+        if (!p.missionTimestampsToday || p.missionTimestampsDay !== currentDayStr) {
+            p.missionTimestampsDay = currentDayStr;
+            p.missionTimestampsToday = {};
+        }
+        p.missionTimestampsToday[pendingReward.id] = now;
+        p.totalMissions = (p.totalMissions || 0) + 1;
+
+        if (pendingReward.timeCat && p.timeStats) {
+            let minsRec = pendingReward.elapsedMins && pendingReward.elapsedMins > 0
+                ? pendingReward.elapsedMins
+                : Math.max(1, Math.round((pendingReward.mins || 15) * 0.4));
+            p.timeStats[pendingReward.timeCat] = (p.timeStats[pendingReward.timeCat] || 0) + minsRec;
+        }
+    }
+
+    if (typeof playSystemSound === "function") playSystemSound('check');
+    systemNotify(`[RANGO C — MÍNIMO VIABLE]: +${finalXP} XP (40%), 0 G y +${mpGain} MP. 0 penalización de HP y Racha Perfecta protegida.`, "info");
+
+    pendingReward = null;
+    if (typeof updateHUD === "function") updateHUD();
+    if (typeof renderRoutine === "function") renderRoutine();
+    if (typeof renderBosses === "function") renderBosses();
+    if (typeof renderInventory === "function") renderInventory();
+    saveData();
+}
+
+function executeSealFailToday() {
+    closeModal('confirm-modal');
+    ensureShadowStructure();
+    if (!pendingReward || !p) return;
 
     let now = Date.now();
     let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+
+    recordHonorNoteIfPresent('[FALLO HONESTO]');
+
+    let mTitle = pendingReward.title || pendingReward.id || 'Directiva';
+
+    if (pendingReward.id) {
+        if (typeof cancelMissionNativeReminders === "function") {
+            cancelMissionNativeReminders(pendingReward.id);
+        }
+        if (p.activeMissions && p.activeMissions[pendingReward.id]) {
+            delete p.activeMissions[pendingReward.id];
+        }
+        if (p.failedTodayDay !== currentDayStr || !Array.isArray(p.failedToday)) {
+            p.failedTodayDay = currentDayStr;
+            p.failedToday = [];
+        }
+        if (!p.failedToday.includes(pendingReward.id)) {
+            p.failedToday.push(pendingReward.id);
+        }
+    }
+
+    let ironActive = (p.equippedShadows && p.equippedShadows.includes('iron')) ||
+                     (p.shadowArmy && p.shadowArmy.iron && p.shadowArmy.iron.active);
+    let ironImmune = !!(p.ironImmunityUntil && now < p.ironImmunityUntil);
+
+    if ((ironActive && p.ironFailBlockDay !== currentDayStr) || ironImmune) {
+        if (ironActive && p.ironFailBlockDay !== currentDayStr) {
+            p.ironFailBlockDay = currentDayStr;
+        }
+        if (typeof playSystemSound === "function") playSystemSound('info');
+        systemNotify(`🛡️ [BASTIÓN DE IRON]: Declaraste fallo honesto en [${mTitle}]. Iron bloqueó tu primer fallo del día (0 HP perdido, 0 XP, 0 G).`, "info");
+    } else {
+        let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
+        let dmg = 8;
+        if (p.cryoBuffUntil && now < p.cryoBuffUntil) dmg = +(dmg * 0.5).toFixed(1);
+        if (hasEq("eq_a_leather")) dmg = Math.max(2, +(dmg - 3).toFixed(1));
+        if (hasEq("eq_acc_gate")) dmg = +(dmg * 0.5).toFixed(1);
+
+        p.hp = Math.max(0, +(p.hp - dmg).toFixed(1));
+        if (typeof playSystemSound === "function") playSystemSound('danger');
+        systemNotify(`[FALLO REGISTRADO CON HONESTIDAD]: [${mTitle}] cerrada hoy (0 XP, 0 G, -${dmg} HP leves).`, "danger");
+
+        if (p.hp <= 0 && typeof triggerDeath === "function") {
+            pendingReward = null;
+            saveData();
+            if (typeof updateHUD === "function") updateHUD();
+            triggerDeath("Colapso vital tras acumular desgaste crítico.", "routine");
+            return;
+        }
+    }
+
+    pendingReward = null;
+    if (typeof updateHUD === "function") updateHUD();
+    if (typeof renderRoutine === "function") renderRoutine();
+    if (typeof renderBosses === "function") renderBosses();
+    saveData();
+}
+
+function executeSealSuccess(forcedCrit = false) {
+    closeModal('confirm-modal');
+    ensureShadowStructure();
+
+    let now = Date.now();
+    let nowDate = new Date(now);
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr(nowDate) : nowDate.toDateString();
     let hasEq = (id) => (typeof hasEquippedItem === "function") ? hasEquippedItem(id) : false;
 
     let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
@@ -660,21 +870,64 @@ function executeSealSuccess(isCrit = false) {
 
     if (!pendingReward || !p) return;
 
-    if (pendingReward.honorNote) {
-        if (!Array.isArray(p.honorLogs)) p.honorLogs = [];
-        let tStamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        p.honorLogs.unshift({
-            date: currentDayStr,
-            time: tStamp,
-            id: pendingReward.id || pendingReward.type,
-            note: pendingReward.honorNote
-        });
-        if (p.honorLogs.length > 35) p.honorLogs = p.honorLogs.slice(0, 35);
+    recordHonorNoteIfPresent('');
+
+    if (pendingReward.usedAmbrosia && p.ambrosiaHalfTimeUses && p.ambrosiaHalfTimeUses > 0) {
+        p.ambrosiaHalfTimeUses--;
+        systemNotify(`Néctar de los Gobernantes aplicado: Misión validada al 50% del tiempo (${p.ambrosiaHalfTimeUses} usos restantes).`, "gold");
+    }
+
+    // Si selló en Rango S una misión de rutina sin haber desplegado el cronómetro, descontar Fatiga normal sin daño de HP
+    if (pendingReward.type === 'routine' && !pendingReward.wasDeployed && pendingReward.id && typeof getTodayMissions === "function") {
+        let mRef = getTodayMissions().find(x => x.id === pendingReward.id);
+        if (mRef && typeof getEffectiveMissionSpCost === "function") {
+            let spCost = getEffectiveMissionSpCost(mRef);
+            if (p.bypassFatigue) {
+                spCost = 0;
+                p.bypassFatigue = false;
+            } else if (p.entropyBuffUntil && now < p.entropyBuffUntil) {
+                spCost = -8;
+            }
+            if (spCost !== 0) {
+                p.sp = Math.max(0, Math.min(100, (p.sp !== undefined ? p.sp : 100) - spCost));
+            }
+        }
+    }
+
+    // Evaluación de Crítico Automático en Rango S
+    let isCrit = false;
+    if (pendingReward.type !== 'penalty') {
+        if (forcedCrit === true || hasEq("eq_w_kamish")) {
+            isCrit = true;
+        } else if (p.autoCritSealCharges && p.autoCritSealCharges > 0) {
+            p.autoCritSealCharges--;
+            isCrit = true;
+        } else {
+            let critChance = getRankSCritChance();
+            if (p.nextSealCritBonus) p.nextSealCritBonus = 0;
+            isCrit = (Math.random() < critChance);
+        }
+        if (typeof gainHunterSkillXP === "function") gainHunterSkillXP('dagger_mastery', 1);
+        if (p.sealComboDay !== currentDayStr) {
+            p.sealComboDay = currentDayStr;
+            p.sealComboChain = 0;
+        }
+        p.sealComboChain = (p.sealComboChain || 0) + 1;
     }
 
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
     let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
     let critMult = isCrit ? 1.15 : 1.0;
+
+    // Bono de +15% EXP en Rango S (Ira de Kamish, Tusk o ítems reasignados)
+    let rankSXpMult = 1.0;
+    if (hasEq("eq_w_kamish")) rankSXpMult *= 1.15;
+    if (p.equippedShadows && p.equippedShadows.includes('tusk')) rankSXpMult *= 1.15;
+    if (p.rankSXpBonusCharges && p.rankSXpBonusCharges > 0) {
+        rankSXpMult *= 1.15;
+        p.rankSXpBonusCharges--;
+    }
+
     let voidMult = (p.voidXpBuffUntil && now < p.voidXpBuffUntil) ? 2.0 : 1.0;
     if (p._arcPrismUntil && now < p._arcPrismUntil) voidMult *= 1.5;
     if (p._arcEclipseActive && now < p._arcEclipseActive) voidMult *= 2.5;
@@ -694,7 +947,7 @@ function executeSealSuccess(isCrit = false) {
     let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
     let wolfStudyXpMult = (pendingReward.type === 'study' && hasWolfTitle) ? 1.05 : 1.0;
 
-    let finalXP = Math.floor((pendingReward.xp || 0) * igrisBuff * critMult * voidMult * copperFocusMult * wolfStudyXpMult);
+    let finalXP = Math.floor((pendingReward.xp || 0) * igrisBuff * critMult * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult);
     let finalGold = 0;
 
     if ((p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) && (pendingReward.gold || 0) > 0) {
@@ -738,16 +991,13 @@ function executeSealSuccess(isCrit = false) {
         finalGold += 25;
     }
 
-    let h = new Date().getHours();
-    let m = new Date().getMinutes();
-    let curMinSeal = h * 60 + m;
-    let isLate = (h === 21 && m >= 35) || h >= 22 || curMinSeal < 270;
-    let vigilOk = (typeof isNightVigilActiveNow === "function") ? isNightVigilActiveNow() : (p.nightPassActive === currentDayStr);
+    let curMinSeal = nowDate.getHours() * 60 + nowDate.getMinutes();
+    let vigilOk = (typeof isNightVigilActiveNow === "function") ? isNightVigilActiveNow(nowDate) : (p.nightPassActive === currentDayStr);
 
-    if (isLate && !vigilOk && !(p.stealthModeUntil && now < p.stealthModeUntil) && !isMercyActive() && pendingReward.type !== 'penalty') {
+    if (isPastNightSealCurfew(nowDate, currentDayStr) && !vigilOk && !(p.stealthModeUntil && now < p.stealthModeUntil) && !isMercyActive() && pendingReward.type !== 'penalty' && pendingReward.type !== 'return_warmup') {
         finalXP = 0;
         finalGold = 0;
-        systemNotify("Maldición de Insomnio: Has quemado tu estamina en horario prohibido (Post 9:35 PM). +0 G, +0 XP.", "danger");
+        systemNotify("Maldición de Insomnio: Has quemado tu estamina fuera del toque de queda nocturno. +0 G, +0 XP.", "danger");
     }
 
     p.gold += finalGold;
@@ -774,17 +1024,17 @@ function executeSealSuccess(isCrit = false) {
         systemNotify("Concesión Tigre Blanco liquidada: 100% Oro bruto sin impuestos (+110 G extra) y 2 minerales extraídos.", "gold");
     }
 
-        let hasAnyCmd = p.shadowArmy && ['igris', 'tank', 'iron', 'tusk', 'beru'].some(k => p.shadowArmy[k] && p.shadowArmy[k].unlocked);
+    let hasAnyCmd = p.shadowArmy && ['igris', 'tank', 'iron', 'tusk', 'beru'].some(k => p.shadowArmy[k] && p.shadowArmy[k].unlocked);
     if (isCrit) {
         if (hasAnyCmd) {
             p.sovereignCritDiscount = true;
-            systemNotify(`¡CORTE CRÍTICO PERFECTO! +15% EXP, +${mpGain} MP y la próxima Habilidad Activa de tus Sombras costará -50% MP.`, "gold");
+            systemNotify(`¡SELLO CRÍTICO EN RANGO S! +15% EXP, +${mpGain} MP y la próxima Habilidad Activa de tus Sombras costará -50% MP.`, "gold");
         } else {
             p.sp = Math.min(100, (p.sp || 0) + 5);
-            systemNotify(`¡CORTE CRÍTICO PERFECTO! +15% EXP, +${mpGain} MP y -5 Fatiga por precisión absoluta.`, "gold");
+            systemNotify(`¡SELLO CRÍTICO EN RANGO S! +15% EXP, +${mpGain} MP y -5 Fatiga por precisión absoluta.`, "gold");
         }
-    } else {
-        systemNotify(`Sincronización completada. Incursión sellada (+${mpGain} MP).`, "success");
+    } else if (pendingReward.type !== 'penalty') {
+        systemNotify(`[RANGO S COMPLETADO]: Directiva sellada (+${finalXP} XP${finalGold > 0 ? ', +' + finalGold + ' G' : ''}, +${mpGain} MP).`, "success");
     }
 
     if (typeof _evalArcSealHook === "function") _evalArcSealHook(isCrit, pendingReward);
@@ -804,10 +1054,24 @@ function executeSealSuccess(isCrit = false) {
         if (overlay) overlay.style.display = 'none';
         systemNotify("Penalización saldada con sudor y sangre. Tus cadenas han sido rotas.", "gold");
 
+    } else if (pendingReward.type === 'return_warmup') {
+        if (p.returnWarmup) {
+            p.returnWarmup.done = true;
+            p.returnWarmup.active = false;
+        }
+        p.totalMissions = (p.totalMissions || 0) + 1;
+        systemNotify("[PROTOCOLO DE RETORNO COMPLETADO]: Calentamiento de 5 min finalizado (+100 XP base). ¡Bienvenido de vuelta, Cazador!", "gold");
+
     } else if (pendingReward.type === 'routine') {
         if (!p.completedToday) p.completedToday = [];
         if (!p.completedToday.includes(pendingReward.id)) {
             p.completedToday.push(pendingReward.id);
+        }
+        if (Array.isArray(p.rankCToday)) {
+            p.rankCToday = p.rankCToday.filter(x => x !== pendingReward.id);
+        }
+        if (Array.isArray(p.failedToday)) {
+            p.failedToday = p.failedToday.filter(x => x !== pendingReward.id);
         }
         p.missionTimestampsToday[pendingReward.id] = now;
         p.totalMissions = (p.totalMissions || 0) + 1;
@@ -960,7 +1224,10 @@ function executeSealSuccess(isCrit = false) {
     }
 
     if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
-    else p.xp += finalXP;
+    else {
+        p.xp += finalXP;
+        checkLevelUpAfterSeal(maxHP, currentDayStr);
+    }
 
     pendingReward = null;
     ensureShadowStructure();
