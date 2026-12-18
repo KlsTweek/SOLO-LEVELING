@@ -62,9 +62,9 @@ function checkFissureSpawn(forcedByIron = false) {
         descEl.innerHTML = `<strong style="color:var(--neon-main); display:block; margin-bottom:8px;">${activeFissure.title}</strong>${activeFissure.desc}<br><br><span style="color:var(--text-gold); font-size:0.9em;">Recompensa: +${activeFissure.xp} XP | +${activeFissure.gold} G Base${forcedByIron ? ' (TRIPLE ORO)' : ''}</span>`;
     }
 
-    if (typeof playSystemSound === "function") playSystemSound('danger');
+    if (typeof playSystemSound === "function") playSystemSound('kandiaru');
     if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
-    if (typeof openModal === "function") openModal('fissure-modal');
+    if (typeof openModal === "function") openModal('fissure-modal', true);
 }
 
 function acceptFissure() {

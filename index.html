@@ -639,52 +639,88 @@
         </div>
     </div>
 
-    <!-- MODAL 3: CONFIGURADOR DE ACADEMIAS -->
+    <!-- MODAL 3: CONFIGURADOR DE CICLO Y ACADEMIAS -->
     <div class="modal" id="schedule-modal">
-        <div class="modal-content">
-            <h2 class="modal-title">Configurar Ciclo</h2>
-            <div class="sl-life-modules-box">
-                <div class="sl-life-modules-title">MODOS DE VIDA ACTIVOS</div>
-                <div class="sl-life-modules-grid">
-                    <button type="button" class="sl-holo-switch active" id="lm-toggle-workRoute" aria-pressed="true" onclick="toggleLifeModule('workRoute')">
-                        <span class="sl-holo-switch-label">Trabajo y Ruta</span>
-                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+        <div class="modal-content sl-schedule-modal-box">
+            <div class="sl-anime-box-header" style="margin-bottom:12px;">
+                <div class="sl-anime-excl-box"><div class="sl-anime-excl-circle">!</div></div>
+                <div class="sl-anime-title-box">CONFIGURAR CICLO</div>
+            </div>
+
+            <div class="sl-sched-tabs" role="tablist">
+                <button type="button" class="sl-sched-tab-btn active" id="sched-tab-btn-system" role="tab" aria-selected="true" onclick="switchScheduleModalTab('system')">[ SISTEMA ]</button>
+                <button type="button" class="sl-sched-tab-btn" id="sched-tab-btn-schedule" role="tab" aria-selected="false" onclick="switchScheduleModalTab('schedule')">[ HORARIOS ]</button>
+            </div>
+
+            <!-- PESTAÑA INTERNA 1: SISTEMA -->
+            <div id="sched-panel-system" class="sl-sched-tab-panel">
+                <div class="sl-life-modules-box">
+                    <div class="sl-life-modules-title">MODOS DE VIDA ACTIVOS</div>
+                    <div class="sl-life-modules-grid">
+                        <button type="button" class="sl-holo-switch active" id="lm-toggle-workRoute" aria-pressed="true" onclick="toggleLifeModule('workRoute')">
+                            <span class="sl-holo-switch-label">Trabajo y Ruta</span>
+                            <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+                        </button>
+                        <button type="button" class="sl-holo-switch active" id="lm-toggle-university" aria-pressed="true" onclick="toggleLifeModule('university')">
+                            <span class="sl-holo-switch-label">Ciclo Universitario</span>
+                            <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+                        </button>
+                        <button type="button" class="sl-holo-switch" id="lm-toggle-vacationMode" aria-pressed="false" onclick="toggleLifeModule('vacationMode')">
+                            <span class="sl-holo-switch-label">Modo Vacaciones</span>
+                            <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">OFF</span></span>
+                        </button>
+                    </div>
+                    <button type="button" class="btn sl-no-work-btn" id="btn-no-work-today" onclick="toggleNoWorkToday()">HOY NO TRABAJO (EXIMIR SOLO HOY)</button>
+                </div>
+                <div class="sl-sound-vol-box" style="margin-bottom:0;">
+                    <div class="sl-life-modules-title">VOLUMEN DEL SISTEMA</div>
+                    <div class="sl-sound-vol-row">
+                        <button type="button" class="sl-sound-vol-btn" data-vol="1" onclick="setSystemSoundVolume(1)">100%</button>
+                        <button type="button" class="sl-sound-vol-btn" data-vol="0.4" onclick="setSystemSoundVolume(0.4)">40%</button>
+                        <button type="button" class="sl-sound-vol-btn" data-vol="0" onclick="setSystemSoundVolume(0)">Silencio</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA INTERNA 2: HORARIOS -->
+            <div id="sched-panel-schedule" class="sl-sched-tab-panel" style="display:none;">
+                <input type="text" class="input-dark" id="sched-name" placeholder="Materia (Ej: Publicidad)" style="margin-top:0;">
+
+                <input type="hidden" id="sched-type" value="class">
+                <input type="hidden" id="sched-day" value="1">
+                <input type="hidden" id="sched-shift" value="Mañana">
+
+                <div class="sl-sched-pickers-stack">
+                    <button type="button" class="sl-holo-select-trigger" id="sched-type-trigger" onclick="openScheduleFieldPicker('type')">
+                        <span class="sl-sched-picker-meta">
+                            <span class="sl-sched-picker-tag">TIPO</span>
+                            <span id="sched-type-label">Clase Universitaria</span>
+                        </span>
+                        <span class="sl-sched-picker-arrow">▾</span>
                     </button>
-                    <button type="button" class="sl-holo-switch active" id="lm-toggle-university" aria-pressed="true" onclick="toggleLifeModule('university')">
-                        <span class="sl-holo-switch-label">Ciclo Universitario</span>
-                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">ON</span></span>
+
+                    <button type="button" class="sl-holo-select-trigger" id="sched-day-trigger" onclick="openScheduleFieldPicker('day')">
+                        <span class="sl-sched-picker-meta">
+                            <span class="sl-sched-picker-tag">DÍA</span>
+                            <span id="sched-day-label">Lunes</span>
+                        </span>
+                        <span class="sl-sched-picker-arrow">▾</span>
                     </button>
-                    <button type="button" class="sl-holo-switch" id="lm-toggle-vacationMode" aria-pressed="false" onclick="toggleLifeModule('vacationMode')">
-                        <span class="sl-holo-switch-label">Modo Vacaciones</span>
-                        <span class="sl-holo-switch-pill"><span class="sl-holo-switch-state">OFF</span></span>
+
+                    <button type="button" class="sl-holo-select-trigger" id="sched-shift-trigger" onclick="openScheduleFieldPicker('shift')">
+                        <span class="sl-sched-picker-meta">
+                            <span class="sl-sched-picker-tag">TURNO</span>
+                            <span id="sched-shift-label">Mañana (Ocultar a las 3 PM)</span>
+                        </span>
+                        <span class="sl-sched-picker-arrow">▾</span>
                     </button>
                 </div>
-                <button type="button" class="btn sl-no-work-btn" id="btn-no-work-today" onclick="toggleNoWorkToday()">HOY NO TRABAJO (EXIMIR SOLO HOY)</button>
+
+                <button class="btn btn-blue" style="width: 100%; margin-top: 12px;" onclick="addScheduleItem()">Vincular Horario</button>
+                <div id="sched-list" class="sl-sched-list-scroll" style="margin-top: 14px; text-align:left;"></div>
             </div>
-            <div class="sl-sound-vol-box">
-                <div class="sl-life-modules-title">VOLUMEN DEL SISTEMA</div>
-                <div class="sl-sound-vol-row">
-                    <button type="button" class="sl-sound-vol-btn" data-vol="1" onclick="setSystemSoundVolume(1)">100%</button>
-                    <button type="button" class="sl-sound-vol-btn" data-vol="0.4" onclick="setSystemSoundVolume(0.4)">40%</button>
-                    <button type="button" class="sl-sound-vol-btn" data-vol="0" onclick="setSystemSoundVolume(0)">Silencio</button>
-                </div>
-            </div>
-            <input type="text" class="input-dark" id="sched-name" placeholder="Materia (Ej: Publicidad)">
-            <select class="input-dark" id="sched-type">
-                <option value="class">Clase Universitaria</option>
-                <option value="tutor">Tutoría Matemática</option>
-            </select>
-            <select class="input-dark" id="sched-day">
-                <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option>
-                <option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option>
-            </select>
-            <select class="input-dark" id="sched-shift">
-                <option value="Mañana">Mañana (Ocultar a las 3 PM)</option>
-                <option value="Tarde">Tarde/Noche (Mostrar desde 12 PM)</option>
-            </select>
-            <button class="btn btn-blue" style="width: 100%; margin-top: 15px;" onclick="addScheduleItem()">Vincular Horario</button>
-            <div id="sched-list" style="margin-top: 20px; text-align:left;"></div>
-            <button class="btn btn-red" style="width: 100%; margin-top: 20px;" onclick="closeModal('schedule-modal')">Cerrar</button>
+
+            <button class="btn btn-red" style="width: 100%; margin-top: 16px;" onclick="closeModal('schedule-modal')">Cerrar</button>
         </div>
     </div>
 

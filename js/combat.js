@@ -624,7 +624,13 @@ function populateMissionEvaluationModal() {
 function openSealModal(rewardData) {
     pendingReward = rewardData;
     populateMissionEvaluationModal();
-    openModal('confirm-modal');
+    let isKandiaruMode = !!(pendingReward && pendingReward.type === 'routine' && pendingReward.timerMet === false);
+    if (isKandiaruMode) {
+        openModal('confirm-modal', true);
+        if (typeof playSystemSound === 'function') playSystemSound('kandiaru');
+    } else {
+        openModal('confirm-modal');
+    }
 }
 
 function abortSeal() {
@@ -695,7 +701,9 @@ function triggerIgrisInstantSeal() {
    6. PROCESAMIENTO DE RECOMPENSAS (RANGO S, RANGO C MÍNIMO VIABLE Y FALLO HONESTO)
    ========================================================================== */
 function checkLevelUpAfterSeal(maxHP, currentDayStr) {
+    let leveledUp = false;
     while (p.xp >= p.maxXp) {
+        leveledUp = true;
         p.level++;
         p.xp -= p.maxXp;
         p.maxXp = (typeof getRequiredXpForLevel === "function")
@@ -712,6 +720,9 @@ function checkLevelUpAfterSeal(maxHP, currentDayStr) {
             systemNotify("¡BENDICIÓN DE NIVEL ACTIVADA [Protección de las Almas Caídas]! «Jehová guardará tu salida y tu entrada» (Salmos 121:8). Seguro de vida celestial activo hoy y +120 de Escudo de Gracia.", "dungeon_major");
         }
         systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM, +3 Puntos de Atributo).`, "gold");
+    }
+    if (leveledUp && typeof playSystemSound === "function") {
+        playSystemSound('level_chord');
     }
 }
 
@@ -796,6 +807,10 @@ function executeSealRankC() {
     if (typeof playSystemSound === "function") playSystemSound('check');
     systemNotify(`[RANGO C — MÍNIMO VIABLE]: +${displayCXP} XP (40%${cStreakPct > 0 ? ', +' + cStreakPct + '% racha' : ''}), 0 G y +${mpGain} MP. 0 penalización de HP y Racha Perfecta protegida.`, "info");
 
+    if (pendingReward.id) {
+        window._justCompletedMissionId = pendingReward.id;
+    }
+    if (mpGain > 0 && typeof flashHudVital === "function") flashHudVital('mp');
     pendingReward = null;
     if (typeof updateHUD === "function") updateHUD();
     if (typeof renderRoutine === "function") renderRoutine();
@@ -1090,6 +1105,9 @@ function executeSealSuccess(forcedCrit = false) {
         systemNotify("[PROTOCOLO DE RETORNO COMPLETADO]: Calentamiento de 5 min finalizado (+100 XP base). ¡Bienvenido de vuelta, Cazador!", "gold");
 
     } else if (pendingReward.type === 'routine') {
+        window._justCompletedMissionId = pendingReward.id;
+        if (finalGold > 0 && typeof flashHudVital === "function") flashHudVital('gold');
+        if (mpGain > 0 && typeof flashHudVital === "function") flashHudVital('mp');
         if (!p.completedToday) p.completedToday = [];
         if (!p.completedToday.includes(pendingReward.id)) {
             p.completedToday.push(pendingReward.id);
@@ -1346,6 +1364,15 @@ let selectedInfantryInspectId = null;
 window.toggleCommanderCardInspect = function(cmdId) {
     selectedCommanderInspectId = (selectedCommanderInspectId === cmdId) ? null : cmdId;
     renderShadowSanctuary();
+    requestAnimationFrame(() => {
+        let cardEl = document.querySelector(`.sl-cmd-portrait-card[data-cmd-card="${cmdId}"]`);
+        if (cardEl) {
+            cardEl.classList.remove('sl-cmd-edge-scan');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('sl-cmd-edge-scan');
+            setTimeout(() => { cardEl.classList.remove('sl-cmd-edge-scan'); }, 420);
+        }
+    });
 };
 
 window.switchCmdBackTab = function(ev, cmdId, tabName) {
@@ -1614,7 +1641,7 @@ function renderShadowSanctuary() {
             // Modo Teaser misterioso (entre -5 y -1 niveles antes de cumplir el requisito)
             if (!st.unlocked && !canExtractNow) {
                 gridHtml += `
-                <div class="sl-cmd-portrait-card locked-card ${isSelected ? 'is-flipped' : ''}" onclick="toggleCommanderCardInspect('${key}')">
+                <div class="sl-cmd-portrait-card locked-card ${isSelected ? 'is-flipped' : ''}" data-cmd-card="${key}" onclick="toggleCommanderCardInspect('${key}')">
                     <div class="sl-cmd-flip-inner">
                         <div class="sl-cmd-face-front">
                             <span class="sl-cmd-mini-badge locked">PRÓXIMO</span>
@@ -1668,7 +1695,7 @@ function renderShadowSanctuary() {
             let cardStateClass = `${isEquipped ? 'equipped-card' : ''} ${isSelected ? 'is-flipped' : ''} ${!st.unlocked ? 'locked-card' : ''}`.trim();
 
             gridHtml += `
-            <div class="sl-cmd-portrait-card ${cardStateClass}" onclick="toggleCommanderCardInspect('${key}')">
+            <div class="sl-cmd-portrait-card ${cardStateClass}" data-cmd-card="${key}" onclick="toggleCommanderCardInspect('${key}')">
                 <div class="sl-cmd-flip-inner">
                     <div class="sl-cmd-face-front">
                         ${topBadge}
@@ -1701,7 +1728,7 @@ function renderShadowSanctuary() {
             let isMinSelected = (selectedCommanderInspectId === 'min');
             if (minObj.usedForever) {
                 gridHtml += `
-                <div class="sl-cmd-portrait-card liberated-soul-card ${isMinSelected ? 'is-flipped' : ''}" onclick="toggleCommanderCardInspect('min')">
+                <div class="sl-cmd-portrait-card liberated-soul-card ${isMinSelected ? 'is-flipped' : ''}" data-cmd-card="min" onclick="toggleCommanderCardInspect('min')">
                     <div class="sl-cmd-flip-inner">
                         <div class="sl-cmd-face-front">
                             <span class="sl-cmd-mini-badge locked">LIBERADO</span>
@@ -1721,7 +1748,7 @@ function renderShadowSanctuary() {
                 </div>`;
             } else if (p.jejuCleared || minObj.unlocked) {
                 gridHtml += `
-                <div class="sl-cmd-portrait-card equipped-card ${isMinSelected ? 'is-flipped' : ''}" onclick="toggleCommanderCardInspect('min')">
+                <div class="sl-cmd-portrait-card equipped-card ${isMinSelected ? 'is-flipped' : ''}" data-cmd-card="min" onclick="toggleCommanderCardInspect('min')">
                     <div class="sl-cmd-flip-inner">
                         <div class="sl-cmd-face-front">
                             <span class="sl-cmd-mini-badge active">1 ÚNICO USO</span>
@@ -1744,7 +1771,7 @@ function renderShadowSanctuary() {
                 </div>`;
             } else {
                 gridHtml += `
-                <div class="sl-cmd-portrait-card locked-card ${isMinSelected ? 'is-flipped' : ''}" onclick="toggleCommanderCardInspect('min')">
+                <div class="sl-cmd-portrait-card locked-card ${isMinSelected ? 'is-flipped' : ''}" data-cmd-card="min" onclick="toggleCommanderCardInspect('min')">
                     <div class="sl-cmd-flip-inner">
                         <div class="sl-cmd-face-front">
                             <span class="sl-cmd-mini-badge locked">ISLA JEJU</span>

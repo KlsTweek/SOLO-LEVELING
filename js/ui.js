@@ -522,18 +522,157 @@ function openArcProtocolsModal() {
     modal.style.display = 'flex';
 }
 
-function openModal(id) { 
-    let m = document.getElementById(id); 
-    if (m) m.style.display = 'flex'; 
-    if (id === 'schedule-modal') {
-        if (typeof renderLifeModulesUI === 'function') renderLifeModulesUI();
-        if (typeof renderSoundVolumeUI === 'function') renderSoundVolumeUI();
+const HOLO_ANIMATED_MODAL_IDS = new Set([
+    'confirm-modal',
+    'inspect-modal',
+    'schedule-modal',
+    'boss-modal',
+    'study-modal',
+    'hunter-skills-modal'
+]);
+
+function _restartClassAnim(el, cls, clearMs = 0) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    if (clearMs > 0) {
+        if (el._slAnimTimers && el._slAnimTimers[cls]) clearTimeout(el._slAnimTimers[cls]);
+        if (!el._slAnimTimers) el._slAnimTimers = {};
+        el._slAnimTimers[cls] = setTimeout(() => {
+            el.classList.remove(cls);
+        }, clearMs);
     }
 }
 
-function closeModal(id) { 
+window.flashHudVital = function(type) {
+    if (type === 'hp') {
+        _restartClassAnim(document.getElementById('hp-bar'), 'sl-vital-sweep-hp', 460);
+        _restartClassAnim(document.getElementById('raid-hp-bar'), 'sl-vital-sweep-hp', 460);
+    } else if (type === 'mp') {
+        _restartClassAnim(document.getElementById('mp-bar'), 'sl-vital-sweep-mp', 460);
+        _restartClassAnim(document.getElementById('raid-mp-bar'), 'sl-vital-sweep-mp', 460);
+    } else if (type === 'fatigue') {
+        _restartClassAnim(document.getElementById('sl-fatigue-widget'), 'sl-fatigue-relief-pulse', 400);
+    } else if (type === 'gold') {
+        _restartClassAnim(document.querySelector('.economy-bar'), 'sl-economy-gold-flash', 460);
+    }
+};
+
+window.triggerSealBreakFlash = function(targetEl) {
+    let host = targetEl
+        || document.querySelector('#sl-artifact-ritual-overlay .sl-holo-inner-box')
+        || document.getElementById('tab-inventory')
+        || document.body;
+    if (!host) return;
+    let cs = window.getComputedStyle(host);
+    if (cs && cs.position === 'static') {
+        host.style.position = 'relative';
+    }
+    let fx = document.createElement('div');
+    fx.className = 'sl-seal-break-flash';
+    host.appendChild(fx);
+    setTimeout(() => { fx.remove(); }, 360);
+};
+
+window.switchScheduleModalTab = function(tabName, silent = false) {
+    const isSched = (tabName === 'schedule');
+    const sysPanel = document.getElementById('sched-panel-system');
+    const schPanel = document.getElementById('sched-panel-schedule');
+    const sysBtn = document.getElementById('sched-tab-btn-system');
+    const schBtn = document.getElementById('sched-tab-btn-schedule');
+
+    if (sysPanel) sysPanel.style.display = isSched ? 'none' : 'block';
+    if (schPanel) schPanel.style.display = isSched ? 'block' : 'none';
+    if (sysBtn) {
+        sysBtn.classList.toggle('active', !isSched);
+        sysBtn.setAttribute('aria-selected', !isSched ? 'true' : 'false');
+    }
+    if (schBtn) {
+        schBtn.classList.toggle('active', isSched);
+        schBtn.setAttribute('aria-selected', isSched ? 'true' : 'false');
+    }
+    if (isSched && typeof renderSchedules === 'function') renderSchedules();
+    if (!silent && typeof playSystemSound === 'function') playSystemSound('tab');
+};
+
+window.openScheduleFieldPicker = function(field) {
+    if (typeof openSystemPickerModal !== 'function') return;
+    const cfgMap = {
+        type: {
+            inputId: 'sched-type',
+            labelId: 'sched-type-label',
+            title: 'TIPO DE SESIÓN',
+            sub: '[ SELECCIONA CATEGORÍA ACADÉMICA ]',
+            options: [
+                { value: 'class', label: 'Clase Universitaria' },
+                { value: 'tutor', label: 'Tutoría Matemática' }
+            ]
+        },
+        day: {
+            inputId: 'sched-day',
+            labelId: 'sched-day-label',
+            title: 'DÍA DE LA SEMANA',
+            sub: '[ SELECCIONA DÍA DEL CICLO ]',
+            options: [
+                { value: '1', label: 'Lunes' },
+                { value: '2', label: 'Martes' },
+                { value: '3', label: 'Miércoles' },
+                { value: '4', label: 'Jueves' },
+                { value: '5', label: 'Viernes' },
+                { value: '6', label: 'Sábado' }
+            ]
+        },
+        shift: {
+            inputId: 'sched-shift',
+            labelId: 'sched-shift-label',
+            title: 'TURNO DEL HORARIO',
+            sub: '[ VENTANA DE VISIBILIDAD ]',
+            options: [
+                { value: 'Mañana', label: 'Mañana (Ocultar a las 3 PM)' },
+                { value: 'Tarde', label: 'Tarde/Noche (Mostrar desde 12 PM)' }
+            ]
+        }
+    };
+    const cfg = cfgMap[field];
+    if (!cfg) return;
+    const inp = document.getElementById(cfg.inputId);
+    const lbl = document.getElementById(cfg.labelId);
+    const curVal = inp ? inp.value : cfg.options[0].value;
+    openSystemPickerModal(cfg.title, cfg.sub, cfg.options, curVal, (val, label) => {
+        if (inp) inp.value = val;
+        if (lbl) lbl.textContent = label;
+        if (typeof playSystemSound === 'function') playSystemSound('tab');
+    });
+};
+
+function openModal(id, silent = false) { 
     let m = document.getElementById(id); 
-    if (m) m.style.display = 'none'; 
+    if (!m) return;
+    m.style.display = 'flex';
+    if (HOLO_ANIMATED_MODAL_IDS.has(id)) {
+        let content = m.querySelector('.modal-content');
+        _restartClassAnim(content, 'sl-holo-modal-enter', 260);
+    }
+    if (!silent && typeof playSystemSound === 'function') {
+        playSystemSound('window_open');
+    }
+    if (id === 'schedule-modal') {
+        if (typeof switchScheduleModalTab === 'function') switchScheduleModalTab('system', true);
+        if (typeof renderLifeModulesUI === 'function') renderLifeModulesUI();
+        if (typeof renderSoundVolumeUI === 'function') renderSoundVolumeUI();
+        if (typeof renderSchedules === 'function') renderSchedules();
+    }
+}
+
+function closeModal(id, silent = false) { 
+    let m = document.getElementById(id); 
+    if (!m) return;
+    let wasOpen = m.style.display === 'flex' || m.style.display === 'block';
+    m.style.display = 'none';
+    if (wasOpen && !silent && typeof playSystemSound === 'function') {
+        playSystemSound('window_close');
+    }
 }
 
 let _currentActiveTab = 'routine';
@@ -567,13 +706,23 @@ function switchTab(tab, idx, force = false) {
 
     ['routine', 'bosses', 'inventory', 'shop', 'gacha', 'profile'].forEach(t => { 
         let e = document.getElementById(`tab-${t}`); 
-        if (e) e.classList.add('hidden'); 
+        if (e) {
+            e.classList.add('hidden');
+            e.classList.remove('sl-tab-enter');
+        }
     });
     
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
     
     let activeTab = document.getElementById(`tab-${tab}`); 
-    if (activeTab) activeTab.classList.remove('hidden');
+    if (activeTab) {
+        activeTab.classList.remove('hidden');
+        _restartClassAnim(activeTab, 'sl-tab-enter', 200);
+    }
+
+    if (!force && typeof playSystemSound === 'function') {
+        playSystemSound('tab');
+    }
     
     let navItems = document.querySelectorAll('.nav-item'); 
     if (navItems[idx]) navItems[idx].classList.add('active');
@@ -645,6 +794,11 @@ window.allocateStatPoint = function(statKey) {
     if (typeof saveData === 'function') saveData();
     if (typeof updateHUD === 'function') updateHUD();
     if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
+
+    requestAnimationFrame(() => {
+        _restartClassAnim(document.getElementById('sl-stat-val-' + statKey), 'sl-stat-val-pulse', 380);
+        _restartClassAnim(document.querySelector(`.sl-stat-plus-btn[data-stat-btn="${statKey}"]`), 'sl-stat-btn-ripple', 360);
+    });
 };
 
 function renderStatusRadarProfile() {
@@ -766,7 +920,7 @@ function renderStatusRadarProfile() {
         ? `<div class="sl-stat-points-banner">[ PUNTOS DISPONIBLES: ${availStatPts} ]</div>`
         : '';
     const statPlusBtn = (key) => availStatPts > 0
-        ? `<button type="button" class="sl-stat-plus-btn" onclick="allocateStatPoint('${key}')" aria-label="Asignar punto a ${key.toUpperCase()}">[ + ]</button>`
+        ? `<button type="button" class="sl-stat-plus-btn" data-stat-btn="${key}" onclick="allocateStatPoint('${key}')" aria-label="Asignar punto a ${key.toUpperCase()}">[ + ]</button>`
         : '';
 
     let gearSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px #00e5ff);"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
@@ -803,15 +957,15 @@ function renderStatusRadarProfile() {
 
         <div class="sl-status-attrs-grid">
             <div>
-                <div class="sl-attr-row"><span>FUERZA : <b>${strVal}</b></span>${statPlusBtn('str')}</div>
-                <div class="sl-attr-row"><span>INTELIGENCIA : <b>${intVal}</b></span>${statPlusBtn('int')}</div>
+                <div class="sl-attr-row"><span>FUERZA : <b id="sl-stat-val-str">${strVal}</b></span>${statPlusBtn('str')}</div>
+                <div class="sl-attr-row"><span>INTELIGENCIA : <b id="sl-stat-val-int">${intVal}</b></span>${statPlusBtn('int')}</div>
                 <div>DISCIPLINA : <b>${disVal}</b></div>
                 <div>ESPÍRITU : <b>${spiVal}</b></div>
             </div>
             <div>
                 <div>PA (ATAQUE) : <b>${apVal}</b></div>
                 <div>DEF (DEFENSA) : <b>${defVal}</b></div>
-                <div class="sl-attr-row"><span>AGILIDAD : <b>${agiVal}</b></span>${statPlusBtn('agi')}</div>
+                <div class="sl-attr-row"><span>AGILIDAD : <b id="sl-stat-val-agi">${agiVal}</b></span>${statPlusBtn('agi')}</div>
                 <div>RACHA : <b>${p.perfectDays || 0} DÍAS</b></div>
             </div>
         </div>
@@ -1470,6 +1624,11 @@ function updateHUD() {
 
     let xpBar = document.getElementById('xp-bar');
     if (xpBar) {
+        let curXpSig = ((p.level || 1) * 1000000) + Math.floor(p.xp || 0);
+        if (typeof window._lastHudXpSig === 'number' && curXpSig > window._lastHudXpSig) {
+            _restartClassAnim(xpBar, 'sl-xp-shimmer', 480);
+        }
+        window._lastHudXpSig = curXpSig;
         xpBar.style.width = `${Math.min(100, (p.xp / p.maxXp) * 100)}%`;
         xpBar.classList.toggle('arc-st-01', isPrismOrVoid);
         xpBar.style.background = '';

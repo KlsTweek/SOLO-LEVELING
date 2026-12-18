@@ -448,7 +448,6 @@ function ensureCartenonStyles() {
             max-width: 430px !important;
             position: relative;
             overflow: hidden;
-            animation: none !important;
         }
         .ct-circuit-bg {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -780,6 +779,7 @@ window.fuseDungeonKeys = function(fromRank, toRank, labelFrom, labelTo) {
     saveData();
     renderInventory();
     if (typeof renderBosses === "function") renderBosses();
+    if (typeof triggerSealBreakFlash === "function") triggerSealBreakFlash(document.getElementById('tab-inventory'));
     systemNotify(`🗝️ ¡SÍNTESIS DIMENSIONAL! Fusionaste 3 Llaves Rango ${labelFrom} en +1 Llave Rango ${labelTo}.`, "gold");
 };
 
@@ -1317,6 +1317,19 @@ window.rollKandiaru3DDice = function(idx) {
             let finalFace = Math.floor(Math.random() * 6) + 1;
             numEl.innerText = finalFace;
 
+            let faceEl = document.getElementById('sl-kandiaru-face');
+            cube.classList.remove('sl-dice-land-bounce');
+            void cube.offsetWidth;
+            cube.classList.add('sl-dice-land-bounce');
+            if (faceEl) {
+                faceEl.classList.remove('sl-dice-flash-red', 'sl-dice-flash-cyan');
+                void faceEl.offsetWidth;
+                faceEl.classList.add(finalFace === 1 ? 'sl-dice-flash-red' : 'sl-dice-flash-cyan');
+            }
+            if (typeof triggerSealBreakFlash === "function") {
+                triggerSealBreakFlash(document.querySelector('#sl-artifact-ritual-overlay .sl-holo-inner-box'));
+            }
+
             let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
             let resTxt = "";
             if (finalFace === 1) {
@@ -1326,28 +1339,30 @@ window.rollKandiaru3DDice = function(idx) {
                 resTxt = "🎲 Dado de Kandiaru [1]: -20 HP.";
             } else if (finalFace === 2) {
                 p.gold += 180;
+                if (typeof flashHudVital === "function") flashHudVital('gold');
                 lblEl.innerText = "RIQUEZA";
-                outEl.innerHTML = `<span style="color:#39ff14; font-weight:700;">CARA [2]: Tesorería bendecida (+180 G).</span>`;
+                outEl.innerHTML = `<span style="color:#00e5ff; font-weight:700;">CARA [2]: Tesorería bendecida (+180 G).</span>`;
                 resTxt = "🎲 Dado de Kandiaru [2]: +180 G.";
             } else if (finalFace === 3) {
                 p.mp = Math.min(maxMP, (p.mp || 0) + 400);
+                if (typeof flashHudVital === "function") flashHudVital('mp');
                 lblEl.innerText = "TORRENTE";
                 outEl.innerHTML = `<span style="color:#00e5ff; font-weight:700;">CARA [3]: Sobrecarga de núcleo (+400 MP).</span>`;
                 resTxt = "🎲 Dado de Kandiaru [3]: +400 MP.";
             } else if (finalFace === 4) {
                 p.dungeonKeys.rankA = (p.dungeonKeys.rankA || 0) + 1;
                 lblEl.innerText = "PORTAL";
-                outEl.innerHTML = `<span style="color:#39ff14; font-weight:700;">CARA [4]: Coordenada mayor (+1 Llave Rango A).</span>`;
+                outEl.innerHTML = `<span style="color:#7dd3fc; font-weight:700;">CARA [4]: Coordenada mayor (+1 Llave Rango A).</span>`;
                 resTxt = "🎲 Dado de Kandiaru [4]: +1 Llave Rango A.";
             } else if (finalFace === 5) {
                 p.crystals = (p.crystals || 0) + 2;
                 lblEl.innerText = "ABISMO";
-                outEl.innerHTML = `<span style="color:#c084fc; font-weight:700;">CARA [5]: Condensación real (+2 Cristales CM).</span>`;
+                outEl.innerHTML = `<span style="color:#a855f7; font-weight:700;">CARA [5]: Condensación real (+2 Cristales CM).</span>`;
                 resTxt = "🎲 Dado de Kandiaru [5]: +2 Cristales de Maná.";
             } else {
                 p.arcticShield = (p.arcticShield || 0) + 120;
                 lblEl.innerText = "BASTIÓN";
-                outEl.innerHTML = `<span style="color:#39ff14; font-weight:700;">CARA [6]: ¡Barrera del Arquitecto (+120 Escudo)!</span>`;
+                outEl.innerHTML = `<span style="color:#7dd3fc; font-weight:700;">CARA [6]: ¡Barrera del Arquitecto (+120 Escudo)!</span>`;
                 resTxt = "🎲 Dado de Kandiaru [6]: +120 de Escudo Físico.";
             }
 
@@ -1615,6 +1630,10 @@ function useItem(idx) {
 
     let maxHP = calculateHunterMaxHP();
     let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
+    let prevHp = p.hp || 0;
+    let prevMp = p.mp || 0;
+    let prevSp = p.sp !== undefined ? p.sp : 100;
+    let prevGold = p.gold || 0;
 
     if (item.type === "loot" && item.sellGold) {
         p.gold += item.sellGold;
@@ -1622,6 +1641,7 @@ function useItem(idx) {
         systemNotify(`🪙 [${item.title}] vendido al Sistema por +${item.sellGold} G.`, "gold");
         saveData();
         if (typeof updateHUD === "function") updateHUD();
+        if (typeof flashHudVital === "function") flashHudVital('gold');
         renderInventory();
         renderShop();
         return;
@@ -2243,6 +2263,7 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
                     }
 
                     finalizeInventoryConsumption(passIdx);
+                    if (typeof triggerSealBreakFlash === "function") triggerSealBreakFlash(document.getElementById('tab-inventory'));
                     if (typeof renderRoutine === "function") renderRoutine();
                     if (typeof syncDailyTacticalCheckpoints === "function") syncDailyTacticalCheckpoints();
                     if (typeof updateHUD === "function") updateHUD();
@@ -2276,6 +2297,17 @@ let now = Date.now(); let currentDayStr = (typeof getBiologicalDayStr === 'funct
         }, 3000);
     } else {
         systemNotify(`✨ Privilegio activado: ${item.title}. Disfrútalo sin culpa.`, "gold");
+    }
+
+    if (typeof flashHudVital === "function") {
+        if ((p.hp || 0) > prevHp) flashHudVital('hp');
+        if ((p.mp || 0) > prevMp) flashHudVital('mp');
+        if ((p.sp !== undefined ? p.sp : 100) > prevSp) flashHudVital('fatigue');
+        if ((p.gold || 0) > prevGold) flashHudVital('gold');
+    }
+    let isScrollLike = (item.cat === 'Pergaminos') || (item.id === 'p1' || item.id === 'p3' || (typeof item.id === 'string' && item.id.startsWith('p_')));
+    if (isScrollLike && typeof triggerSealBreakFlash === "function") {
+        triggerSealBreakFlash(document.getElementById('tab-inventory'));
     }
 
     finalizeInventoryConsumption(idx);
@@ -2475,7 +2507,9 @@ function equipItem(idx) {
     if (!p.magmaOverheal && p.hp > newMaxHP) p.hp = newMaxHP;
     if ((p.mp || 0) > newMaxMP) p.mp = newMaxMP;
 
+    window._pendingEquipFlashSlot = slotType;
     window._lastEquipHash = null;
+    if (typeof playSystemSound === "function") playSystemSound('equip');
     saveData();
     updateEquipmentUI();
     renderInventory();
@@ -2740,15 +2774,33 @@ window.syncAnatomyPointerLines = function() {
         const endX = mLeft + (t.x / 110) * mW;
         const endY = mTop + (t.y / 260) * mH;
         const elbowX = isLeft ? (startX + (endX - startX) * 0.42) : (startX - (startX - endX) * 0.42);
+        const ptsStr = `${startX.toFixed(1)},${startY.toFixed(1)} ${elbowX.toFixed(1)},${startY.toFixed(1)} ${endX.toFixed(1)},${endY.toFixed(1)}`;
 
         linesMarkup += `
             <circle cx="${startX.toFixed(1)}" cy="${startY.toFixed(1)}" r="2" fill="#e0f2fe"/>
-            <polyline points="${startX.toFixed(1)},${startY.toFixed(1)} ${elbowX.toFixed(1)},${startY.toFixed(1)} ${endX.toFixed(1)},${endY.toFixed(1)}"
+            <polyline points="${ptsStr}"
                 fill="none" stroke="rgba(186,230,253,0.68)" stroke-width="1.15" marker-end="url(#sl-anat-arrow)"/>
         `;
+
+        if (window._pendingEquipFlashSlot && window._pendingEquipFlashSlot === slotKey) {
+            const seg1 = Math.abs(elbowX - startX);
+            const seg2 = Math.hypot(endX - elbowX, endY - startY);
+            const beamLen = Math.max(40, seg1 + seg2);
+            linesMarkup += `
+                <polyline class="sl-anat-energy-beam" style="--beam-len:${beamLen.toFixed(1)}" points="${ptsStr}"/>
+            `;
+        }
     });
 
     svg.innerHTML = linesMarkup;
+
+    if (window._pendingEquipFlashSlot) {
+        window._pendingEquipFlashSlot = null;
+        bodyCenter.classList.remove('sl-anatomy-pulse');
+        void bodyCenter.offsetWidth;
+        bodyCenter.classList.add('sl-anatomy-pulse');
+        setTimeout(() => { bodyCenter.classList.remove('sl-anatomy-pulse'); }, 450);
+    }
 };
 
 window.addEventListener('resize', () => {

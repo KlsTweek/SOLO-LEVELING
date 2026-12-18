@@ -631,8 +631,10 @@ function renderRoutine() {
             bracketText = `[0/${reqMins}m]`;
         }
 
+        let isJustDone = isDone && (window._justCompletedMissionId === m.id);
+        let svgCheckAnim = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #00e5ff);"><polyline class="sl-check-draw" points="20,6 9,17 4,12"/></svg>`;
         let boxClass = isDone ? 'checked-green' : (isFailed ? 'failed-red' : '');
-        let boxIcon  = isDone ? svgCheckGreen : (isFailed ? svgCrossRed : '');
+        let boxIcon  = isDone ? (isJustDone ? svgCheckAnim : svgCheckGreen) : (isFailed ? svgCrossRed : '');
         let quickCheckClick = '';
         if (!isDone && !isFailed) {
             if (isHydration) {
@@ -664,7 +666,7 @@ function renderRoutine() {
         let activePulseIndicator = isActive ? `<span class="sl-active-mission-dot"></span>` : '';
 
         rowsHtml += `
-        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isFailed ? 'goal-row-failed' : ''} ${isActive ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('${m.id}')">
+        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isJustDone ? 'sl-goal-row-sweep' : ''} ${isFailed ? 'goal-row-failed' : ''} ${isActive ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('${m.id}')">
             ${activePulseIndicator}
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name">${m.title}</span>
@@ -699,6 +701,7 @@ function renderRoutine() {
             </div>` : ''}
         </div>`;
     });
+    window._justCompletedMissionId = null;
 
     syncMissingMissionsWithSW();
 
@@ -1877,7 +1880,15 @@ function rescanRadarHorizon() {
 }
 
 function selectRadarBlip(dungId) {
-    if (_isSonarScanning || selectedRadarDungId === dungId) return;
+    if (_isSonarScanning) return;
+    let tappedBlip = document.querySelector(`#dungeon-list-container .sonar-blip[data-dung-id="${dungId}"]`);
+    if (tappedBlip) {
+        let ring = document.createElement('span');
+        ring.className = 'sl-sonar-ripple-ring';
+        tappedBlip.appendChild(ring);
+        setTimeout(() => { ring.remove(); }, 440);
+    }
+    if (selectedRadarDungId === dungId) return;
     selectedRadarDungId = dungId;
     if (typeof playSystemSound === 'function') playSystemSound('type');
 
@@ -2939,6 +2950,10 @@ function syncDailyGoalFooterStatus() {
     const crossSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff2a55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #ff2a55);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
     if (rewardPending) {
+        if (window._daily100ChordPlayedDay !== currentDayStr) {
+            window._daily100ChordPlayedDay = currentDayStr;
+            if (typeof playSystemSound === 'function') playSystemSound('level_chord');
+        }
         footerEl.classList.remove('bleed-active');
         warningTextHtml = `[100% Rango S completado: Toca el sello inferior para reclamar tu cofre extra.]`;
         frameStateClass = 'all-done';

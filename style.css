@@ -4238,7 +4238,7 @@ body.penalty-active .nav {
     line-height: 1.6;
     color: #cbd5e1;
     text-shadow: 0 0 6px rgba(186,230,253,0.4);
-    animation: popIn 0.18s ease-out;
+    animation: slHoloWindowEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .sl-goal-drawer::before {
@@ -5314,4 +5314,610 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     color: #ffffff;
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.28);
 }
+
+/* ==========================================================================
+   ANIMATION & SOUND UPDATE + REDISEÑO #schedule-modal (100% GPU / PALETA ANIME)
+   ========================================================================== */
+
+/* 1. Pestañas internas y selectores holográficos de #schedule-modal */
+.sl-sched-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.sl-sched-tab-btn {
+    padding: 9px 8px;
+    background: #020611;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 2px;
+    color: #7dd3fc;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8em;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sl-sched-tab-btn.active {
+    background: rgba(0, 229, 255, 0.16);
+    border-color: #00e5ff;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.28);
+}
+
+.sl-sched-tab-panel {
+    animation: slTabEnter 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sl-sched-pickers-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.sl-sched-picker-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sl-sched-picker-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em;
+    color: #7dd3fc;
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    background: rgba(0, 229, 255, 0.1);
+    padding: 2px 6px;
+    letter-spacing: 0.8px;
+    flex-shrink: 0;
+}
+
+.sl-sched-picker-arrow {
+    color: #00e5ff;
+    font-size: 0.95em;
+    flex-shrink: 0;
+}
+
+.sl-sched-list-scroll {
+    max-height: 28vh;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+/* 2. Entrada holográfica 200ms (clip-path + barrido scanline GPU) */
+@keyframes slHoloWindowEnter {
+    0% {
+        clip-path: inset(0 0 100% 0);
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    100% {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes slHoloScanSweep {
+    0% {
+        transform: translateY(-54%);
+        opacity: 0;
+    }
+    18% {
+        opacity: 0.95;
+    }
+    82% {
+        opacity: 0.85;
+    }
+    100% {
+        transform: translateY(54%);
+        opacity: 0;
+    }
+}
+
+.modal-content.sl-holo-modal-enter {
+    position: relative;
+    animation: slHoloWindowEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+    will-change: clip-path, transform, opacity;
+}
+
+.modal-content.sl-holo-modal-enter::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 90;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 47%,
+        rgba(0, 229, 255, 0.55) 49.2%,
+        #ffffff 50%,
+        rgba(0, 229, 255, 0.55) 50.8%,
+        transparent 53%,
+        transparent 100%
+    );
+    animation: slHoloScanSweep 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.sl-goal-drawer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 46%,
+        rgba(0, 229, 255, 0.5) 49%,
+        #ffffff 50%,
+        rgba(0, 229, 255, 0.5) 51%,
+        transparent 54%,
+        transparent 100%
+    );
+    animation: slHoloScanSweep 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+/* Transición suave de pestañas (160ms, 6px vertical + opacity) */
+@keyframes slTabEnter {
+    0% {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.container.sl-tab-enter {
+    animation: slTabEnter 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform, opacity;
+}
+
+/* 3A. Equipar reliquias: haz cian en línea SVG + pulso en el maniquí */
+@keyframes slAnatBeamTravel {
+    0% {
+        stroke-dashoffset: var(--beam-len, 180);
+        opacity: 0.95;
+    }
+    70% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: calc(var(--beam-len, 180) * -0.35);
+        opacity: 0;
+    }
+}
+
+.sl-anat-energy-beam {
+    fill: none;
+    stroke: #00e5ff;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: var(--beam-len, 180);
+    stroke-dashoffset: var(--beam-len, 180);
+    animation: slAnatBeamTravel 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: stroke-dashoffset, opacity;
+}
+
+@keyframes slAnatomyCenterPulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    40% {
+        transform: scale(1.06);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.sl-anatomy-body-center {
+    position: relative;
+}
+
+.sl-anatomy-body-center.sl-anatomy-pulse {
+    animation: slAnatomyCenterPulse 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+}
+
+.sl-anatomy-body-center.sl-anatomy-pulse::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.55) 0%, rgba(125, 211, 252, 0.22) 45%, transparent 72%);
+    animation: slAnatomyGlowFade 0.42s ease-out forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slAnatomyGlowFade {
+    0% {
+        opacity: 0;
+        transform: scale(0.75);
+    }
+    35% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.25);
+    }
+}
+
+/* 3B. Consumibles / HUD vital flashes (HP, MP, Fatiga, Oro) y XP Shimmer */
+.sl-capsule-fill {
+    position: relative;
+    overflow: hidden;
+}
+
+.economy-bar {
+    position: relative;
+    overflow: hidden;
+}
+
+@keyframes slBarSweepX {
+    0% {
+        transform: translateX(-125%) skewX(-18deg);
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.95;
+    }
+    100% {
+        transform: translateX(135%) skewX(-18deg);
+        opacity: 0;
+    }
+}
+
+.sl-vital-sweep-hp::after,
+.sl-vital-sweep-mp::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(125, 211, 252, 0.65) 35%, #ffffff 50%, rgba(0, 229, 255, 0.7) 65%, transparent 100%);
+    animation: slBarSweepX 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slFatigueReliefPulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    40% {
+        transform: scale(1.16);
+        opacity: 0.92;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+#sl-fatigue-widget.sl-fatigue-relief-pulse {
+    animation: slFatigueReliefPulse 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+}
+
+.economy-bar.sl-economy-gold-flash::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(0, 229, 255, 0.25) 35%, rgba(255, 255, 255, 0.6) 50%, rgba(125, 211, 252, 0.3) 65%, transparent 100%);
+    animation: slBarSweepX 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+#xp-bar {
+    overflow: hidden;
+}
+
+#xp-bar.sl-xp-shimmer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(90deg, transparent 0%, rgba(125, 211, 252, 0.6) 35%, #ffffff 50%, rgba(0, 229, 255, 0.75) 65%, transparent 100%);
+    animation: slBarSweepX 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+/* 3C. Ruptura de sello (Pergaminos y Llaves) + Rebote Dado de Kandiaru */
+@keyframes slSealBreakRing {
+    0% {
+        transform: translate(-50%, -50%) scale(0.35);
+        opacity: 0.95;
+    }
+    60% {
+        transform: translate(-50%, -50%) scale(1.15);
+        opacity: 0.7;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1.65);
+        opacity: 0;
+    }
+}
+
+.sl-seal-break-flash {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 2px solid #00e5ff;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(0, 229, 255, 0.28) 40%, transparent 72%);
+    pointer-events: none;
+    z-index: 120;
+    animation: slSealBreakRing 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slDiceLandBounce {
+    0% {
+        transform: scale(1.14) rotateZ(-8deg);
+    }
+    45% {
+        transform: scale(0.92) rotateZ(4deg);
+    }
+    75% {
+        transform: scale(1.05) rotateZ(-2deg);
+    }
+    100% {
+        transform: scale(1) rotateZ(0deg);
+    }
+}
+
+.sl-dice-cube.sl-dice-land-bounce {
+    animation: slDiceLandBounce 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform;
+}
+
+.sl-dice-face-box {
+    position: relative;
+    overflow: hidden;
+}
+
+@keyframes slDiceResultFlash {
+    0% {
+        opacity: 0.95;
+        transform: scale(0.92);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.28);
+    }
+}
+
+.sl-dice-face-box.sl-dice-flash-red {
+    border-color: #ff2a55 !important;
+}
+
+.sl-dice-face-box.sl-dice-flash-red::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 42, 85, 0.8) 0%, rgba(255, 42, 85, 0.25) 60%, transparent 100%);
+    animation: slDiceResultFlash 0.45s ease-out forwards;
+    will-change: transform, opacity;
+}
+
+.sl-dice-face-box.sl-dice-flash-cyan::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.75) 0%, rgba(0, 229, 255, 0.45) 55%, transparent 100%);
+    animation: slDiceResultFlash 0.45s ease-out forwards;
+    will-change: transform, opacity;
+}
+
+/* 3D. Check de misiones (stroke-dashoffset + barrido en fila) y Puntos de Atributo */
+@keyframes slCheckStrokeDraw {
+    0% {
+        stroke-dashoffset: 30;
+        opacity: 0.4;
+    }
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+.sl-check-draw {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: slCheckStrokeDraw 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: stroke-dashoffset, opacity;
+}
+
+.sl-goal-row-item {
+    position: relative;
+}
+
+.sl-goal-row-item.sl-goal-row-sweep {
+    overflow: hidden;
+}
+
+.sl-goal-row-item.sl-goal-row-sweep::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(0, 229, 255, 0.22) 38%, rgba(255, 255, 255, 0.42) 50%, rgba(125, 211, 252, 0.22) 62%, transparent 100%);
+    animation: slBarSweepX 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slStatValPulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    35% {
+        transform: scale(1.24);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.sl-stat-val-pulse {
+    display: inline-block;
+    color: #00e5ff !important;
+    animation: slStatValPulse 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+}
+
+.sl-stat-plus-btn {
+    position: relative;
+    overflow: visible;
+}
+
+@keyframes slStatBtnWave {
+    0% {
+        transform: scale(0.85);
+        opacity: 0.9;
+    }
+    100% {
+        transform: scale(1.9);
+        opacity: 0;
+    }
+}
+
+.sl-stat-plus-btn.sl-stat-btn-ripple::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 1.5px solid #00e5ff;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: slStatBtnWave 0.32s ease-out forwards;
+    will-change: transform, opacity;
+}
+
+/* 3E. Sonar ripple al tocar .sonar-blip y Escaneo de bordes al voltear Comandante */
+@keyframes slSonarBlipRipple {
+    0% {
+        transform: translate(-50%, -50%) scale(0.45);
+        opacity: 0.95;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(2.8);
+        opacity: 0;
+    }
+}
+
+.sl-sonar-ripple-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.8px solid #00e5ff;
+    pointer-events: none;
+    z-index: 6;
+    animation: slSonarBlipRipple 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slCmdEdgeScan {
+    0% {
+        transform: translateY(-55%);
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.9;
+    }
+    75% {
+        opacity: 0.75;
+    }
+    100% {
+        transform: translateY(55%);
+        opacity: 0;
+    }
+}
+
+.sl-cmd-portrait-card.sl-cmd-edge-scan .sl-cmd-face-front::after,
+.sl-cmd-portrait-card.sl-cmd-edge-scan .sl-cmd-face-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 1.5px solid rgba(168, 85, 247, 0.75);
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 44%,
+        rgba(168, 85, 247, 0.35) 48%,
+        rgba(0, 229, 255, 0.55) 50%,
+        rgba(168, 85, 247, 0.35) 52%,
+        transparent 56%,
+        transparent 100%
+    );
+    animation: slCmdEdgeScan 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+/* 4. Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    .modal-content.sl-holo-modal-enter,
+    .modal-content.sl-holo-modal-enter::after,
+    .sl-goal-drawer,
+    .sl-goal-drawer::after,
+    .container.sl-tab-enter,
+    .sl-sched-tab-panel,
+    .sl-anat-energy-beam,
+    .sl-anatomy-body-center.sl-anatomy-pulse,
+    .sl-anatomy-body-center.sl-anatomy-pulse::after,
+    .sl-vital-sweep-hp::after,
+    .sl-vital-sweep-mp::after,
+    #sl-fatigue-widget.sl-fatigue-relief-pulse,
+    .economy-bar.sl-economy-gold-flash::after,
+    #xp-bar.sl-xp-shimmer::before,
+    .sl-seal-break-flash,
+    .sl-dice-cube.sl-dice-land-bounce,
+    .sl-dice-face-box.sl-dice-flash-red::after,
+    .sl-dice-face-box.sl-dice-flash-cyan::after,
+    .sl-check-draw,
+    .sl-goal-row-item.sl-goal-row-sweep::after,
+    .sl-stat-val-pulse,
+    .sl-stat-plus-btn.sl-stat-btn-ripple::after,
+    .sl-sonar-ripple-ring,
+    .sl-cmd-portrait-card.sl-cmd-edge-scan .sl-cmd-face-front::after,
+    .sl-cmd-portrait-card.sl-cmd-edge-scan .sl-cmd-face-back::after {
+        animation: none !important;
+        transition: none !important;
+    }
+    .sl-check-draw {
+        stroke-dashoffset: 0 !important;
+        opacity: 1 !important;
+    }
+}
+
 

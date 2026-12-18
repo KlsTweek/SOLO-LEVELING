@@ -423,6 +423,7 @@ window.openHunterSkillsModal = function() {
     let passivesHtml = ['longevity', 'tenacity', 'dagger_mastery'].map(buildRow).join('');
     let activesHtml  = ['sprint', 'vital_strike', 'bloodlust', 'rulers_touch'].map(buildRow).join('');
 
+    let wasAlreadyOpen = modal.style.display === 'flex';
     modal.innerHTML = `
         <div class="modal-content sl-system-window" style="max-width:420px; width:100%; max-height:85vh; overflow-y:auto;">
             <div class="sl-anime-box-header" style="margin-bottom:10px;">
@@ -441,7 +442,11 @@ window.openHunterSkillsModal = function() {
             <button class="btn btn-red" style="width:100%; margin-top:10px;" onclick="closeModal('hunter-skills-modal')">CERRAR HABILIDADES</button>
         </div>
     `;
-    modal.style.display = 'flex';
+    if (!wasAlreadyOpen && typeof openModal === 'function') {
+        openModal('hunter-skills-modal');
+    } else {
+        modal.style.display = 'flex';
+    }
 };
  /* ==========================================================================
    4. MOTOR ACÚSTICO DE TELEMETRÍA Y AIRE HOLOGRÁFICO (CERO NOTAS MUSICALES)
@@ -615,6 +620,46 @@ function playSystemSound(type = 'info', fromNotification = false) {
             _airSwipe(now, 2200, 900, 0.11, 0.055 * masterVol, 2.8);
             return;
         }
+        if (type === 'window_open') {
+            _airSwipe(now, 680, 2400, 0.13, 0.052 * masterVol, 2.1);
+            _holoChime(now, 920, 1480, 0.11, 0.036 * masterVol, 'sine', 0.012);
+            return;
+        }
+        if (type === 'window_close') {
+            _airSwipe(now, 2100, 520, 0.11, 0.045 * masterVol, 2.0);
+            _holoChime(now, 1180, 620, 0.095, 0.03 * masterVol, 'sine', 0.008);
+            return;
+        }
+        if (type === 'tab') {
+            _holoChime(now, 1320, 980, 0.032, 0.032 * masterVol, 'triangle', 0);
+            _airSwipe(now, 2400, 1400, 0.028, 0.024 * masterVol, 3.2);
+            return;
+        }
+        if (type === 'equip') {
+            _holoChime(now, 1680, 2520, 0.055, 0.052 * masterVol, 'triangle', 0);
+            _holoChime(now, 2520, 3360, 0.085, 0.042 * masterVol, 'sine', 0.028);
+            _subThump(now, 185, 95, 0.065, 0.075 * masterVol, 0);
+            return;
+        }
+        if (type === 'kandiaru') {
+            _subThump(now, 74, 34, 0.34, 0.2 * masterVol, 0);
+            _holoChime(now, 185, 131, 0.28, 0.042 * masterVol, 'triangle', 0.015);
+            _airSwipe(now, 320, 960, 0.24, 0.048 * masterVol, 2.4);
+            return;
+        }
+        if (type === 'level_chord') {
+            _holoChime(now, 523.25, 523.25, 0.24, 0.046 * masterVol, 'sine', 0);
+            _holoChime(now, 659.25, 659.25, 0.26, 0.044 * masterVol, 'triangle', 0.045);
+            _holoChime(now, 783.99, 783.99, 0.28, 0.046 * masterVol, 'sine', 0.09);
+            _holoChime(now, 1046.5, 1174.66, 0.32, 0.052 * masterVol, 'sine', 0.14);
+            _airSwipe(now, 900, 3200, 0.28, 0.036 * masterVol, 1.8);
+            return;
+        }
+    }
+
+    // Si los tonos sintéticos 2.0 no pudieron sonar porque AudioContext aún estaba suspendido, no reproducir MP3 genérico
+    if (['window_open', 'window_close', 'tab', 'equip', 'kandiaru', 'level_chord'].includes(type)) {
+        return;
     }
 
     let audioFileName = 'system-notification.mp3';
@@ -724,7 +769,10 @@ window.grantPlayerXP = function(amount = 0) {
             systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM, +3 Puntos de Atributo).`, "gold");
         }
     }
-    if (leveledUp && typeof saveData === "function") saveData();
+    if (leveledUp) {
+        if (typeof playSystemSound === "function") playSystemSound('level_chord');
+        if (typeof saveData === "function") saveData();
+    }
     return appliedAmount;
 };
 
