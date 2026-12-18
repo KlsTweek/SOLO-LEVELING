@@ -1514,6 +1514,9 @@ window.executeSarcophagusUnseal = function(idx) {
                 p.inventory.splice(idx, 1);
                 if (finalRw) p.inventory.push({ ...finalRw, type: finalRw.type || 'item' });
                 finalizeInventoryConsumption(null);
+                if (typeof completeOnboardingStep === 'function') {
+                    completeOnboardingStep('supply_box');
+                }
 
                 if (ring) ring.classList.remove('charging');
                 if (burst) burst.classList.add('fire-burst');

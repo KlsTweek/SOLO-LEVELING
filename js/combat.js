@@ -661,6 +661,9 @@ window.confirmMissionEvaluation = function(choice) {
     } else {
         executeSealSuccess(false);
     }
+    if (typeof completeOnboardingStep === 'function') {
+        completeOnboardingStep('first_directive');
+    }
 };
 
 function completePenalty() {

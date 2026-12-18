@@ -255,7 +255,7 @@
 
         <div class="hud-row">
             <div class="lvl-container">CAZADOR <span class="lvl-val">NIV. <span id="lvl-display">1</span></span></div>
-            <div class="xp-counter">EXP: <span id="xp-text">0/150</span></div>
+            <div class="xp-counter">EXP: <span id="xp-text">--/--</span></div>
         </div>
         
         <div class="bar-wrap" style="height: 5px; margin-bottom: 12px;">
@@ -495,6 +495,9 @@
         </div>
     </div>
 
+    <!-- CONSOLA GUÍA DEL RECEPTÁCULO (PROTOCOLO DE SINCRONIZACIÓN INICIAL) -->
+    <div id="receptacle-guide-console" class="sl-guide-console" style="display:none;" role="region" aria-label="Consola Guía del Receptáculo"></div>
+
 <!-- BARRA DE NAVEGACIÓN INFERIOR HOLOGRÁFICA -->
     <div class="nav">
         <div class="nav-item active" id="nav-btn-0" onclick="switchTab('routine', 0)">
@@ -689,7 +692,7 @@
                     </div>
                     <button type="button" class="btn sl-no-work-btn" id="btn-no-work-today" onclick="toggleNoWorkToday()">HOY NO TRABAJO (EXIMIR SOLO HOY)</button>
                 </div>
-                <div class="sl-sound-vol-box" style="margin-bottom:0;">
+                <div class="sl-sound-vol-box" style="margin-bottom:10px;">
                     <div class="sl-life-modules-title">VOLUMEN DEL SISTEMA</div>
                     <div class="sl-sound-vol-row">
                         <button type="button" class="sl-sound-vol-btn" data-vol="1" onclick="setSystemSoundVolume(1)">100%</button>
@@ -697,6 +700,7 @@
                         <button type="button" class="sl-sound-vol-btn" data-vol="0" onclick="setSystemSoundVolume(0)">Silencio</button>
                     </div>
                 </div>
+                <button type="button" class="btn sl-guide-replay-btn" id="btn-replay-onboarding-guide" onclick="replayOnboardingGuide()">[ REPETIR SINCRONIZACIÓN INICIAL ]</button>
             </div>
 
             <!-- PESTAÑA INTERNA 2: HORARIOS -->

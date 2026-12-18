@@ -5233,10 +5233,65 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     100% { filter: drop-shadow(0 0 16px #ff0033); color: #ffffff; }
 }
 
-/* Atmósfera Cartenon del Prólogo Día Cero */
+/* Atmósfera Cartenon del Prólogo Día Cero (100% opaco sin transparencias) */
+#sl-day-zero-overlay {
+    background-color: #02040a !important;
+    isolation: isolate;
+}
 #sl-day-zero-overlay.dz-heartbeat-bg {
-    background: radial-gradient(circle at 50% 50%, rgba(45, 4, 14, 0.95) 0%, #020308 82%) !important;
+    background-color: #02040a !important;
+    background-image: radial-gradient(circle at 50% 50%, #2d040e 0%, #02040a 80%) !important;
     animation: dzHeartbeatPulse 1.15s ease-in-out infinite;
+}
+
+/* Transición holográfica limpia de cada ventana de Día Cero (240ms + micro-barrido luminoso) */
+#sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-rail.top {
+    animation: dzRailTopUnfold 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+#sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-rail.bottom,
+#sl-day-zero-content .sl-holo-frame.dz-window-enter > .sl-holo-rail:last-child {
+    animation: dzRailBottomUnfold 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+#sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-glass {
+    animation: dzGlassUnfold 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+#sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-inner-box {
+    position: relative;
+    overflow: hidden;
+}
+#sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-inner-box::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(108deg, transparent 22%, rgba(0, 229, 255, 0.14) 44%, rgba(255, 255, 255, 0.26) 50%, rgba(125, 211, 252, 0.14) 56%, transparent 78%);
+    transform: translate3d(-125%, 0, 0);
+    pointer-events: none;
+    animation: dzInnerMicroSweep 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+    will-change: transform, opacity;
+}
+#sl-day-zero-content .sl-holo-frame.danger.dz-window-enter .sl-holo-inner-box::after {
+    background: linear-gradient(108deg, transparent 22%, rgba(255, 42, 85, 0.18) 44%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 42, 85, 0.16) 56%, transparent 78%);
+}
+
+@keyframes dzRailTopUnfold {
+    0%   { opacity: 0.25; transform: translate3d(0, var(--shutter-y, 68px), 0) scaleX(0.2); }
+    30%  { opacity: 1; transform: translate3d(0, var(--shutter-y, 68px), 0) scaleX(1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+}
+@keyframes dzRailBottomUnfold {
+    0%   { opacity: 0.25; transform: translate3d(0, calc(var(--shutter-y, 68px) * -1), 0) scaleX(0.2) scaleY(-1); }
+    30%  { opacity: 1; transform: translate3d(0, calc(var(--shutter-y, 68px) * -1), 0) scaleX(1) scaleY(-1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) scaleY(-1); }
+}
+@keyframes dzGlassUnfold {
+    0%   { opacity: 0.2; clip-path: inset(50% 0 50% 0); }
+    30%  { opacity: 0.85; clip-path: inset(48% 0 48% 0); }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes dzInnerMicroSweep {
+    0%   { transform: translate3d(-125%, 0, 0); opacity: 0; }
+    20%  { opacity: 1; }
+    100% { transform: translate3d(130%, 0, 0); opacity: 0; }
 }
 @keyframes dzHeartbeatPulse {
     0%, 100% { box-shadow: inset 0 0 55px rgba(255, 42, 85, 0.25); }
@@ -6539,16 +6594,362 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     will-change: transform, opacity;
 }
 
+/* ==========================================================================
+   ANTI-PARPADEO PRE-HIDRATACIÓN, ARRANQUE ANIME Y CONSOLA GUÍA DEL RECEPTÁCULO
+   ========================================================================== */
+
+/* Ocultar encabezados heredados y estado sin hidratar para evitar flashes al arrancar */
+#tab-routine > .section-header.routine-normal-section,
+#event-container.routine-normal-section {
+    display: none !important;
+}
+
+body:not(.sl-system-hydrated) .routine-normal-section {
+    display: none !important;
+}
+
+body:not(.sl-system-hydrated) .header,
+body:not(.sl-system-hydrated) .container,
+body:not(.sl-system-hydrated) .nav,
+body:not(.sl-system-hydrated) #receptacle-guide-console {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* Coreografía de Inicio del Sistema (~550ms total, 100% GPU, no bloquea toques) */
+.header.sl-boot-header-in {
+    animation: slBootHeaderDrop 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.header.sl-boot-header-in::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, #00e5ff 35%, #ffffff 50%, #7dd3fc 65%, transparent 100%);
+    box-shadow: 0 0 12px #00e5ff;
+    transform: translate3d(-100%, 0, 0);
+    pointer-events: none;
+    animation: slBootCyanLineSweep 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.04s forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slBootHeaderDrop {
+    0%   { opacity: 0; transform: translate3d(0, -18px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes slBootCyanLineSweep {
+    0%   { transform: translate3d(-100%, 0, 0); opacity: 0.95; }
+    85%  { opacity: 1; }
+    100% { transform: translate3d(100%, 0, 0); opacity: 0; }
+}
+
+.sl-boot-bar-fill {
+    transform-origin: left center;
+    animation: slBootBarCharge 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slBootBarCharge {
+    0%   { transform: scaleX(0); opacity: 0.7; filter: brightness(1.9); }
+    72%  { transform: scaleX(1.02); opacity: 1; filter: brightness(1.45); }
+    100% { transform: scaleX(1); opacity: 1; filter: brightness(1); }
+}
+
+.sl-goal-frame-outer.sl-boot-mission-in .sl-mech-rail.top {
+    animation: slBootMechRailTop 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.09s backwards;
+    will-change: transform, opacity;
+}
+
+.sl-goal-frame-outer.sl-boot-mission-in .sl-mech-rail.bottom {
+    animation: slBootMechRailBottom 0.32s cubic-bezier(0.16, 1, 0.3, 1) 0.09s backwards;
+    will-change: transform, opacity;
+}
+
+.sl-goal-frame-outer.sl-boot-mission-in .sl-goal-window {
+    animation: slBootMissionWindow 0.34s cubic-bezier(0.16, 1, 0.3, 1) 0.1s backwards;
+    will-change: clip-path, opacity;
+}
+
+.sl-goal-frame-outer.sl-boot-mission-in .sl-goal-row-item {
+    animation: slBootRowCascade 0.22s cubic-bezier(0.22, 1, 0.36, 1) calc(0.15s + (var(--boot-row-idx, 0) * 35ms)) backwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slBootMechRailTop {
+    0%   { opacity: 0.2; transform: translate3d(0, 44px, 0) scaleX(0.32); }
+    35%  { opacity: 1; transform: translate3d(0, 44px, 0) scaleX(1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1); }
+}
+
+@keyframes slBootMechRailBottom {
+    0%   { opacity: 0.2; transform: translate3d(0, -44px, 0) scaleX(0.32) scaleY(-1); }
+    35%  { opacity: 1; transform: translate3d(0, -44px, 0) scaleX(1) scaleY(-1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scaleX(1) scaleY(-1); }
+}
+
+@keyframes slBootMissionWindow {
+    0%   { opacity: 0.25; clip-path: inset(48% 0 48% 0); }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes slBootRowCascade {
+    0%   { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Consola Guía del Receptáculo (anclada discretamente encima de .nav) */
+.sl-guide-console {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 8px));
+    max-width: 440px;
+    margin: 0 auto;
+    z-index: 940;
+    background: rgba(2, 6, 17, 0.95);
+    border: 1px solid rgba(125, 211, 252, 0.58);
+    border-left: 3px solid #00e5ff;
+    border-radius: 2px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 229, 255, 0.16), inset 0 0 18px rgba(0, 229, 255, 0.07);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    overflow: hidden;
+    animation: slGuideConsoleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+}
+
+.sl-guide-console.guide-step-pulse {
+    border-color: #00e5ff;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), 0 0 26px rgba(0, 229, 255, 0.45), inset 0 0 22px rgba(0, 229, 255, 0.2);
+}
+
+.sl-guide-console.guide-closing {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    transition: transform 0.24s ease, opacity 0.24s ease;
+    pointer-events: none;
+}
+
+@keyframes slGuideConsoleIn {
+    0%   { opacity: 0; transform: translate3d(0, 14px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.sl-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: rgba(0, 229, 255, 0.06);
+    border-bottom: 1px solid rgba(125, 211, 252, 0.22);
+    cursor: pointer;
+    user-select: none;
+}
+
+.sl-guide-console.is-collapsed .sl-guide-head {
+    border-bottom-color: transparent;
+}
+
+.sl-guide-head-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.sl-guide-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #00e5ff;
+    box-shadow: 0 0 8px #00e5ff;
+    flex-shrink: 0;
+}
+
+.sl-guide-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7em;
+    font-weight: 700;
+    color: #00e5ff;
+    letter-spacing: 0.9px;
+    white-space: nowrap;
+}
+
+.sl-guide-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.sl-guide-pip {
+    width: 10px;
+    height: 3px;
+    background: rgba(125, 211, 252, 0.24);
+    border-radius: 1px;
+}
+
+.sl-guide-pip.done {
+    background: #00e5ff;
+    box-shadow: 0 0 6px rgba(0, 229, 255, 0.85);
+}
+
+.sl-guide-pip.current {
+    background: #ffffff;
+    box-shadow: 0 0 6px #ffffff;
+}
+
+.sl-guide-head-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sl-guide-toggle-btn {
+    background: rgba(2, 6, 17, 0.85);
+    border: 1px solid rgba(125, 211, 252, 0.4);
+    color: #7dd3fc;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em;
+    width: 24px;
+    height: 22px;
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.18s ease, color 0.16s ease;
+}
+
+.sl-guide-console.is-collapsed .sl-guide-toggle-btn {
+    transform: rotate(180deg);
+}
+
+.sl-guide-skip-btn {
+    background: transparent;
+    border: 1px solid rgba(125, 211, 252, 0.24);
+    color: #7dd3fc;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62em;
+    letter-spacing: 0.6px;
+    padding: 3px 6px;
+    border-radius: 2px;
+    opacity: 0.72;
+    cursor: pointer;
+    text-transform: uppercase;
+}
+
+.sl-guide-skip-btn:active {
+    opacity: 1;
+    border-color: #ff2a55;
+    color: #ffffff;
+}
+
+.sl-guide-body {
+    padding: 8px 10px 9px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.sl-guide-console.is-collapsed .sl-guide-body {
+    display: none;
+}
+
+.sl-guide-copy {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+.sl-guide-title {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.8em;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+    margin-bottom: 2px;
+}
+
+.sl-guide-desc {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.67em;
+    color: #7dd3fc;
+    line-height: 1.35;
+}
+
+.sl-guide-go-btn {
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid #00e5ff;
+    color: #ffffff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.66em;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    padding: 8px 10px;
+    border-radius: 2px;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.2);
+    text-transform: uppercase;
+}
+
+.sl-guide-go-btn:active {
+    background: rgba(0, 229, 255, 0.26);
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.45);
+}
+
+.sl-guide-replay-btn {
+    width: 100%;
+    padding: 9px 10px !important;
+    font-family: 'Share Tech Mono', monospace !important;
+    font-size: 0.72em !important;
+    letter-spacing: 0.8px !important;
+    background: rgba(2, 6, 17, 0.92) !important;
+    border: 1px solid rgba(125, 211, 252, 0.52) !important;
+    color: #7dd3fc !important;
+    text-transform: uppercase;
+}
+
+.sl-guide-replay-btn:active {
+    border-color: #00e5ff !important;
+    color: #ffffff !important;
+}
+
+body.penalty-active #receptacle-guide-console {
+    display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sl-levelup-overlay,
     .sl-levelup-card,
     .sl-levelup-card::after,
     .modal-content.sl-emergency-modal-box,
-    .sl-censored-glitch {
+    .sl-censored-glitch,
+    #sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-rail,
+    #sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-glass,
+    #sl-day-zero-content .sl-holo-frame.dz-window-enter .sl-holo-inner-box::after,
+    .header.sl-boot-header-in,
+    .header.sl-boot-header-in::after,
+    .sl-boot-bar-fill,
+    .sl-goal-frame-outer.sl-boot-mission-in .sl-mech-rail,
+    .sl-goal-frame-outer.sl-boot-mission-in .sl-goal-window,
+    .sl-goal-frame-outer.sl-boot-mission-in .sl-goal-row-item,
+    .sl-guide-console {
         animation: none !important;
         transition: none !important;
     }
 }
+
 
 
 

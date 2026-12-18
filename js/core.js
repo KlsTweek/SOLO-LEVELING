@@ -74,6 +74,7 @@ let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
     history: { deaths: 0, goldLost: 0, itemsBroken: 0 },
     _arcFlags: {},
     _aiSeenBag: {},
+    onboardingGuide: null,
     lifeModules: { workRoute: true, university: true, vacationMode: false },
     soundVolume: 1.0,
     lastBackupAt: 0
@@ -92,6 +93,40 @@ function ensureLifeModules() {
 }
 window.ensureLifeModules = ensureLifeModules;
 ensureLifeModules();
+
+const ONBOARDING_STEP_IDS = ['supply_box', 'status_window', 'monarch_shop', 'sonar_radar', 'first_directive'];
+
+function ensureOnboardingGuide() {
+    if (!p) return { active: false, completedSteps: [], dismissed: false, collapsed: false };
+    if (!p.onboardingGuide || typeof p.onboardingGuide !== 'object') {
+        if ((p.totalMissions || 0) >= 3) {
+            p.onboardingGuide = {
+                active: false,
+                completedSteps: [...ONBOARDING_STEP_IDS],
+                dismissed: false,
+                collapsed: false
+            };
+        } else {
+            p.onboardingGuide = {
+                active: !!p.dayZeroCompleted,
+                completedSteps: [],
+                dismissed: false,
+                collapsed: false
+            };
+        }
+    } else {
+        if (!Array.isArray(p.onboardingGuide.completedSteps)) p.onboardingGuide.completedSteps = [];
+        p.onboardingGuide.completedSteps = [...new Set(p.onboardingGuide.completedSteps.filter(id => ONBOARDING_STEP_IDS.includes(id)))];
+        if (typeof p.onboardingGuide.dismissed !== 'boolean') p.onboardingGuide.dismissed = false;
+        if (typeof p.onboardingGuide.collapsed !== 'boolean') p.onboardingGuide.collapsed = false;
+        if (typeof p.onboardingGuide.active !== 'boolean') {
+            p.onboardingGuide.active = !!p.dayZeroCompleted && !p.onboardingGuide.dismissed && p.onboardingGuide.completedSteps.length < ONBOARDING_STEP_IDS.length;
+        }
+    }
+    return p.onboardingGuide;
+}
+window.ensureOnboardingGuide = ensureOnboardingGuide;
+ensureOnboardingGuide();
 
 let expectedAnswer = 0;
 let pendingReward = null;
@@ -167,6 +202,7 @@ function loadData() {
     if (saved) {
         p = saved;
         ensureLifeModules();
+        ensureOnboardingGuide();
         if (typeof ensureStatPoints === 'function') ensureStatPoints();
         return true;
     }
@@ -2338,9 +2374,21 @@ function initializeSystem() {
     if (typeof renderInventory === "function") renderInventory();
     if (typeof renderSchedules === "function") renderSchedules();
 
+    ensureOnboardingGuide();
+    if (typeof renderOnboardingGuideConsole === "function") renderOnboardingGuideConsole();
+
+    document.body.classList.add('sl-system-hydrated');
+    if (typeof playSystemBootChoreography === "function") {
+        const forceBoot = !!window._forceBootChoreographyNext;
+        window._forceBootChoreographyNext = false;
+        playSystemBootChoreography(forceBoot);
+    }
+
     startMasterSystemLoop();
     systemTick();
-    setInterval(systemTick, 60000);
+    if (!window._sysTickIntervalId) {
+        window._sysTickIntervalId = setInterval(systemTick, 60000);
+    }
 }
 
 if (document.readyState === 'loading') {

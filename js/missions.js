@@ -83,6 +83,9 @@ window.incrementHydrationGlass = function() {
     } else {
         renderRoutine();
     }
+    if (typeof completeOnboardingStep === 'function') {
+        completeOnboardingStep('first_directive');
+    }
 };
 
 function syncMissingMissionsWithSW() {
@@ -1546,6 +1549,9 @@ function deployRoutineMission(id, skipRetroPrompt = false) {
     } else {
         systemNotify(`Misión iniciada: [${m.title}]. Meta: ${getEffectiveMissionRequiredMins(m)} min.`, "info");
     }
+    if (typeof completeOnboardingStep === "function") {
+        completeOnboardingStep('first_directive');
+    }
 }
 
 function finishRoutineMission(id) {
@@ -1798,6 +1804,7 @@ function rescanRadarHorizon() {
 
     if (navigator.vibrate) navigator.vibrate(40);
     if (typeof _evalArcRadarScan === "function") _evalArcRadarScan();
+    if (typeof completeOnboardingStep === "function") completeOnboardingStep('sonar_radar');
 
     let usedBeacon = !!(p && p.redBeaconArmed);
     if (usedBeacon) {
@@ -1881,6 +1888,7 @@ function rescanRadarHorizon() {
 
 function selectRadarBlip(dungId) {
     if (_isSonarScanning) return;
+    if (typeof completeOnboardingStep === 'function') completeOnboardingStep('sonar_radar');
     let tappedBlip = document.querySelector(`#dungeon-list-container .sonar-blip[data-dung-id="${dungId}"]`);
     if (tappedBlip) {
         let ring = document.createElement('span');

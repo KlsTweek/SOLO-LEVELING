@@ -824,9 +824,12 @@ function switchTab(tab, idx, force = false) {
     } else if (tab === 'gacha' && typeof renderShadowSanctuary === 'function') {
         renderShadowSanctuary();
         if (typeof enforceSanctuaryMonochrome === 'function') enforceSanctuaryMonochrome();
+    } else if (tab === 'shop') {
+        if (typeof completeOnboardingStep === 'function') completeOnboardingStep('monarch_shop');
     } else if (tab === 'profile') {
         if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
         if (typeof renderTitles === 'function') renderTitles();
+        if (typeof completeOnboardingStep === 'function') completeOnboardingStep('status_window');
         if (p && typeof systemNotify === 'function') {
             const sevenDaysMs = 7 * 24 * 3600 * 1000;
             const oneDayMs = 24 * 3600 * 1000;
@@ -2467,6 +2470,9 @@ function startStudy(mins) {
     updateHUD();
     saveData();
     _runStudyTimerLoop();
+    if (typeof completeOnboardingStep === 'function') {
+        completeOnboardingStep('first_directive');
+    }
 }
 
 function stopStudy() {
@@ -2521,6 +2527,10 @@ window.setSysLogCollapsed = function(collapsed) {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (typeof renderOnboardingGuideConsole === 'function') {
+        renderOnboardingGuideConsole();
+    }
+
     // Activar la pantalla de bienvenida estilo IA al abrir la app
     if (typeof initAiBootScreen === 'function') {
         setTimeout(initAiBootScreen, 350);
@@ -2528,7 +2538,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Transmisión contextual inicial al abrir la app (100% silenciosa, cooldown 25s)
     setTimeout(() => {
-        if (typeof triggerAiMonarchComment === 'function') {
+        if (p && p.dayZeroCompleted && typeof triggerAiMonarchComment === 'function') {
             triggerAiMonarchComment(null, { event: 'boot' });
         }
     }, 1050);
@@ -2871,8 +2881,6 @@ window.renderDayZeroStep = function() {
 
     if (stepData.sound && typeof playSystemSound === "function") {
         playSystemSound(stepData.sound);
-    } else if (typeof playSystemSound === "function" && dayZeroStep > 0) {
-        playSystemSound('type');
     }
 
     let ecgHtml = stepData.ecg
@@ -2915,7 +2923,7 @@ window.renderDayZeroStep = function() {
     }
 
     cont.innerHTML = `
-        <div class="${stepData.frame}" style="width:100%;" ${(!stepData.type) ? 'onclick="handleDayZeroTap()"' : ''}>
+        <div class="${stepData.frame} dz-window-enter" style="width:100%;" ${(!stepData.type) ? 'onclick="handleDayZeroTap()"' : ''}>
             <div class="sl-holo-rail top"><span class="rail-core"></span></div>
             <div class="sl-holo-glass">
                 <div class="sl-holo-inner-box" style="padding:22px 18px; text-align:center;">
@@ -2938,6 +2946,12 @@ window.renderDayZeroStep = function() {
             <div class="sl-holo-rail bottom"><span class="rail-core"></span></div>
         </div>
     `;
+
+    let dzFrame = cont.querySelector('.sl-holo-frame');
+    let dzGlass = dzFrame ? dzFrame.querySelector('.sl-holo-glass') : null;
+    if (dzFrame && dzGlass && dzGlass.offsetHeight > 0) {
+        dzFrame.style.setProperty('--shutter-y', Math.round(dzGlass.offsetHeight / 2) + 'px');
+    }
 
     let bodyEl = document.getElementById('dz-body-text');
     let hintEl = document.getElementById('dz-tap-hint');
@@ -3050,27 +3064,331 @@ window.finishDayZeroPrologue = function() {
     let ov = document.getElementById('sl-day-zero-overlay');
     if (!ov) return;
 
-    if (!_dayZeroReplayOnly && p) {
+    const wasReplay = !!_dayZeroReplayOnly;
+    if (!wasReplay && p) {
         p.dayZeroCompleted = true;
+        if ((p.totalMissions || 0) < 3) {
+            if (!p.onboardingGuide || (!p.onboardingGuide.dismissed && (p.onboardingGuide.completedSteps || []).length < 5)) {
+                p.onboardingGuide = {
+                    active: true,
+                    completedSteps: [],
+                    dismissed: false,
+                    collapsed: false
+                };
+            }
+        }
         if (typeof saveData === "function") saveData();
     }
 
     if (typeof playSystemSound === "function") playSystemSound('monarch_awakening');
 
-    ov.style.transition = "opacity 0.55s ease";
+    ov.style.transition = "opacity 0.24s ease";
     ov.style.opacity = "0";
     setTimeout(() => {
         ov.style.display = 'none';
         ov.style.opacity = '1';
         ov.classList.remove('dz-heartbeat-bg', 'dz-accept-flash');
-        if (!_dayZeroReplayOnly) {
+        if (!wasReplay) {
             let todayBootKey = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
             localStorage.setItem('SL_BootShownDay', todayBootKey);
+            window._forceBootChoreographyNext = true;
             if (typeof initializeSystem === "function") initializeSystem();
             if (typeof switchTab === "function") switchTab('routine', 0, true);
         }
         _dayZeroReplayOnly = false;
-    }, 560);
+    }, 240);
+};
+
+/* ==========================================================================
+   17B. ANIMACIÓN DE INICIO DEL SISTEMA (~550ms GPU)
+   ========================================================================== */
+let _sysBootCleanupTimer = null;
+
+window.playSystemBootChoreography = function(force = false) {
+    if (!p || !p.dayZeroCompleted) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const bioDay = (typeof getBiologicalDayStr === 'function') ? getBiologicalDayStr() : new Date().toDateString();
+    if (!force && localStorage.getItem('SL_BootAnimDay') === bioDay) return;
+    localStorage.setItem('SL_BootAnimDay', bioDay);
+
+    if (_sysBootCleanupTimer) {
+        clearTimeout(_sysBootCleanupTimer);
+        _sysBootCleanupTimer = null;
+    }
+
+    const headerEl = document.querySelector('.header');
+    const xpBar = document.getElementById('xp-bar');
+    const hpBar = document.getElementById('hp-bar');
+    const mpBar = document.getElementById('mp-bar');
+    const missionFrame = document.querySelector('#routine-container .sl-goal-frame-outer');
+
+    const cleanup = () => {
+        if (headerEl) headerEl.classList.remove('sl-boot-header-in');
+        [xpBar, hpBar, mpBar].forEach(b => { if (b) b.classList.remove('sl-boot-bar-fill'); });
+        if (missionFrame) missionFrame.classList.remove('sl-boot-mission-in');
+    };
+
+    cleanup();
+    if (headerEl) void headerEl.offsetWidth;
+
+    if (headerEl) headerEl.classList.add('sl-boot-header-in');
+    [xpBar, hpBar, mpBar].forEach(b => {
+        if (b) b.classList.add('sl-boot-bar-fill');
+    });
+
+    if (missionFrame) {
+        const rows = missionFrame.querySelectorAll('.sl-goal-row-item');
+        rows.forEach((row, idx) => {
+            row.style.setProperty('--boot-row-idx', String(Math.min(idx, 8)));
+        });
+        missionFrame.classList.add('sl-boot-mission-in');
+    }
+
+    _sysBootCleanupTimer = setTimeout(() => {
+        _sysBootCleanupTimer = null;
+        cleanup();
+    }, 700);
+};
+
+/* ==========================================================================
+   17C. CONSOLA GUÍA DEL RECEPTÁCULO (PROTOCOLO DE SINCRONIZACIÓN INICIAL)
+   ========================================================================== */
+const RECEPTACLE_GUIDE_DIRECTIVES = [
+    {
+        id: 'supply_box',
+        title: 'Materializa tu Suministro Inicial',
+        desc: 'Abre tu Caja de Despertar (o cualquier cofre) en la Bolsa Dimensional.',
+        tab: 'inventory',
+        tabIdx: 2,
+        btnLabel: 'IR A BOLSA'
+    },
+    {
+        id: 'status_window',
+        title: 'Consulta tu Ventana de ESTADO',
+        desc: 'Entra a Perfil: revisa tus Puntos de Atributo y tus Modos de Vida en el engranaje.',
+        tab: 'profile',
+        tabIdx: 5,
+        btnLabel: 'IR A PERFIL'
+    },
+    {
+        id: 'monarch_shop',
+        title: 'Explora el Mercado del Monarca',
+        desc: 'Entra a Tienda: las micro-misiones físicas cuestan 0 G y te dan recompensas reales.',
+        tab: 'shop',
+        tabIdx: 3,
+        btnLabel: 'IR A TIENDA'
+    },
+    {
+        id: 'sonar_radar',
+        title: 'Calibra el Sonar Dimensional',
+        desc: 'Toca cualquier señal en el radar o pulsa Reescanear dentro de Jefes.',
+        tab: 'bosses',
+        tabIdx: 1,
+        btnLabel: 'IR A JEFES'
+    },
+    {
+        id: 'first_directive',
+        title: 'Sella tu Primera Directiva',
+        desc: 'Despliega o evalúa cualquier misión en Misiones para concluir la sincronización.',
+        tab: 'routine',
+        tabIdx: 0,
+        btnLabel: 'IR A MISIONES'
+    }
+];
+
+function _getOnboardingGuideState() {
+    if (typeof ensureOnboardingGuide === 'function') return ensureOnboardingGuide();
+    if (!p) return { active: false, completedSteps: [], dismissed: false, collapsed: false };
+    if (!p.onboardingGuide) {
+        p.onboardingGuide = { active: false, completedSteps: [], dismissed: false, collapsed: false };
+    }
+    return p.onboardingGuide;
+}
+
+window.renderOnboardingGuideConsole = function() {
+    const host = document.getElementById('receptacle-guide-console');
+    if (!host) return;
+    if (!p || !p.dayZeroCompleted || p.penaltyActive) {
+        host.style.display = 'none';
+        return;
+    }
+
+    const guide = _getOnboardingGuideState();
+    if (!guide.active || guide.dismissed) {
+        host.style.display = 'none';
+        return;
+    }
+
+    const completed = Array.isArray(guide.completedSteps) ? guide.completedSteps : [];
+    const nextStep = RECEPTACLE_GUIDE_DIRECTIVES.find(s => !completed.includes(s.id));
+    if (!nextStep) {
+        guide.active = false;
+        host.style.display = 'none';
+        if (typeof saveData === 'function') saveData();
+        return;
+    }
+
+    const stepNum = Math.min(RECEPTACLE_GUIDE_DIRECTIVES.length, completed.length + 1);
+    const pipsHtml = RECEPTACLE_GUIDE_DIRECTIVES.map(s => {
+        const cls = completed.includes(s.id) ? 'done' : (s.id === nextStep.id ? 'current' : '');
+        return `<span class="sl-guide-pip ${cls}"></span>`;
+    }).join('');
+
+    host.classList.remove('guide-closing');
+    host.classList.toggle('is-collapsed', !!guide.collapsed);
+    host.style.display = 'block';
+    host.innerHTML = `
+        <div class="sl-guide-head" onclick="toggleOnboardingGuideCollapse()">
+            <div class="sl-guide-head-left">
+                <span class="sl-guide-dot"></span>
+                <span class="sl-guide-tag">[ SINCRONIZACIÓN ${stepNum}/5 ]</span>
+                <span class="sl-guide-pips" aria-hidden="true">${pipsHtml}</span>
+            </div>
+            <div class="sl-guide-head-controls" onclick="event.stopPropagation()">
+                <button type="button" class="sl-guide-toggle-btn" onclick="toggleOnboardingGuideCollapse()" aria-label="Plegar o desplegar guía">▾</button>
+                <button type="button" class="sl-guide-skip-btn" onclick="dismissOnboardingGuide()" aria-label="Omitir sincronización">OMITIR</button>
+            </div>
+        </div>
+        <div class="sl-guide-body">
+            <div class="sl-guide-copy">
+                <div class="sl-guide-title">${nextStep.title}</div>
+                <div class="sl-guide-desc">${nextStep.desc}</div>
+            </div>
+            <button type="button" class="sl-guide-go-btn" onclick="goToOnboardingDirectiveTab('${nextStep.tab}', ${nextStep.tabIdx})">${nextStep.btnLabel}</button>
+        </div>
+    `;
+};
+
+window.toggleOnboardingGuideCollapse = function() {
+    if (!p) return;
+    const guide = _getOnboardingGuideState();
+    guide.collapsed = !guide.collapsed;
+    if (typeof saveData === 'function') saveData();
+    renderOnboardingGuideConsole();
+};
+
+window.dismissOnboardingGuide = function() {
+    if (!p) return;
+    const guide = _getOnboardingGuideState();
+    guide.active = false;
+    guide.dismissed = true;
+    if (typeof saveData === 'function') saveData();
+
+    const host = document.getElementById('receptacle-guide-console');
+    if (host) {
+        host.classList.add('guide-closing');
+        setTimeout(() => {
+            host.style.display = 'none';
+            host.classList.remove('guide-closing');
+        }, 240);
+    }
+};
+
+window.goToOnboardingDirectiveTab = function(tab, tabIdx) {
+    if (typeof switchTab === 'function') {
+        switchTab(tab, tabIdx, true);
+    }
+};
+
+window.completeOnboardingStep = function(stepId) {
+    if (!p || !p.dayZeroCompleted) return false;
+    const guide = _getOnboardingGuideState();
+    if (!guide.active || guide.dismissed) return false;
+
+    const step = RECEPTACLE_GUIDE_DIRECTIVES.find(s => s.id === stepId);
+    if (!step) return false;
+    if (guide.completedSteps.includes(stepId)) return false;
+
+    guide.completedSteps.push(stepId);
+    if (!p._onboardingXpClaimed || typeof p._onboardingXpClaimed !== 'object') {
+        p._onboardingXpClaimed = {};
+    }
+
+    let stepXpGranted = false;
+    if (!p._onboardingXpClaimed[stepId]) {
+        p._onboardingXpClaimed[stepId] = true;
+        stepXpGranted = true;
+        if (typeof grantPlayerXP === 'function') {
+            grantPlayerXP(20);
+        } else {
+            p.xp = (p.xp || 0) + 20;
+        }
+    }
+
+    const doneCount = guide.completedSteps.length;
+    const allDone = doneCount >= RECEPTACLE_GUIDE_DIRECTIVES.length;
+
+    if (typeof systemNotify === 'function') {
+        systemNotify(
+            `[ SINCRONIZACIÓN ${doneCount}/5 ]: «${step.title}» completada${stepXpGranted ? ' (+20 XP)' : ''}.`,
+            'info'
+        );
+    }
+
+    const host = document.getElementById('receptacle-guide-console');
+    if (host && host.style.display !== 'none') {
+        host.classList.remove('guide-step-pulse');
+        void host.offsetWidth;
+        host.classList.add('guide-step-pulse');
+        setTimeout(() => host.classList.remove('guide-step-pulse'), 420);
+    }
+
+    if (allDone) {
+        guide.active = false;
+        guide.dismissed = false;
+        let finalXpGranted = false;
+        if (!p._onboardingXpClaimed._final_bonus) {
+            p._onboardingXpClaimed._final_bonus = true;
+            finalXpGranted = true;
+            if (typeof grantPlayerXP === 'function') {
+                grantPlayerXP(50);
+            } else {
+                p.xp = (p.xp || 0) + 50;
+            }
+        }
+        if (typeof saveData === 'function') saveData();
+        if (typeof updateHUD === 'function') updateHUD();
+        setTimeout(() => {
+            if (typeof systemNotify === 'function') {
+                systemNotify(
+                    finalXpGranted
+                        ? '[ SINCRONIZACIÓN DEL RECEPTÁCULO COMPLETADA: +50 XP ]'
+                        : '[ SINCRONIZACIÓN DEL RECEPTÁCULO COMPLETADA ]',
+                    'gold'
+                );
+            }
+            if (host) {
+                host.classList.add('guide-closing');
+                setTimeout(() => {
+                    host.style.display = 'none';
+                    host.classList.remove('guide-closing');
+                }, 260);
+            }
+        }, 380);
+        return true;
+    }
+
+    if (typeof saveData === 'function') saveData();
+    if (typeof updateHUD === 'function') updateHUD();
+    renderOnboardingGuideConsole();
+    return true;
+};
+
+window.replayOnboardingGuide = function() {
+    if (!p) return;
+    p.onboardingGuide = {
+        active: true,
+        completedSteps: [],
+        dismissed: false,
+        collapsed: false
+    };
+    if (typeof saveData === 'function') saveData();
+    if (typeof closeModal === 'function') closeModal('schedule-modal', true);
+    renderOnboardingGuideConsole();
+    if (typeof systemNotify === 'function') {
+        systemNotify('[ PROTOCOLO DE SINCRONIZACIÓN INICIAL REINICIADO: 1/5 ]', 'info');
+    }
 };
 
 /* ==========================================================================
