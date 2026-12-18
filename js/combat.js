@@ -673,7 +673,7 @@ function executeSealSuccess(isCrit = false) {
     }
 
     let igrisActive = p.equippedShadows && p.equippedShadows.includes('igris');
-    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.03) : 1;
+    let igrisBuff = igrisActive ? 1 + ((p.shadowArmy.igris.level || 1) * 0.04) : 1;
     let critMult = isCrit ? 1.15 : 1.0;
     let voidMult = (p.voidXpBuffUntil && now < p.voidXpBuffUntil) ? 2.0 : 1.0;
     if (p._arcPrismUntil && now < p._arcPrismUntil) voidMult *= 1.5;
@@ -688,7 +688,7 @@ function executeSealSuccess(isCrit = false) {
     }
 
     let beruLvl = (p.shadowArmy && p.shadowArmy.beru) ? (p.shadowArmy.beru.level || 1) : 1;
-    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((35 + ((beruLvl - 1) * 3)) / 100)) : 1.0;
+    let beruGoldMult = (p.beruSpeedUntil && now < p.beruSpeedUntil) ? (1 + ((40 + ((beruLvl - 1) * 4)) / 100)) : 1.0;
     let wolfGoldMult = hasEq("eq_acc_wolf") ? 1.15 : 1.0;
     let copperFocusMult = (pendingReward.type === 'study' && hasEq("eq_acc_copper")) ? 1.25 : 1.0;
     let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
@@ -750,7 +750,6 @@ function executeSealSuccess(isCrit = false) {
         systemNotify("Maldición de Insomnio: Has quemado tu estamina en horario prohibido (Post 9:35 PM). +0 G, +0 XP.", "danger");
     }
 
-    p.xp += finalXP;
     p.gold += finalGold;
 
     let mpGain = (pendingReward.type === 'study') ? ((pendingReward.mins === 25) ? 110 : 35) : 25;
@@ -907,11 +906,6 @@ function executeSealSuccess(isCrit = false) {
         if (pendingReward.stat && p.stats && p.stats[pendingReward.stat] !== undefined) {
             if (pendingReward.stat !== 'int' || !p.intBlockedUntil || now > p.intBlockedUntil) {
                 let gain = 0.05;
-                if (pendingReward.stat === 'int' && p.sageTeaActive) {
-                    gain *= 2;
-                    p.sageTeaActive = false;
-                    systemNotify("Infusión del Sabio consumida: Ganancia de INT duplicada (+0.10 INT).", "purple");
-                }
                 p.stats[pendingReward.stat] = +(p.stats[pendingReward.stat] + gain).toFixed(2);
             }
         }
@@ -925,8 +919,9 @@ function executeSealSuccess(isCrit = false) {
             let allToday = getTodayMissions();
             if (allToday.length > 0 && p.completedToday.length >= allToday.length) {
                 p.contractActive = null;
-                p.gold += 250;
-                systemNotify("¡CONTRATO DE SANGRE CUMPLIDO AL 100%! Recibes +250 G limpios y +2 Cristales de Maná.", "gold");
+                p.gold += 280;
+                p.crystals = (p.crystals || 0) + 2;
+                systemNotify("¡CONTRATO DE SANGRE CUMPLIDO AL 100%! Recibes +280 G limpios y +2 Cristales de Maná.", "gold");
             }
         }
 
@@ -944,11 +939,6 @@ function executeSealSuccess(isCrit = false) {
         p.missionTimestampsToday['study_focus'] = now;
         if (!p.intBlockedUntil || now > p.intBlockedUntil) {
             let intGain = (pendingReward.mins === 25 ? 0.10 : 0.03);
-            if (p.sageTeaActive) {
-                intGain *= 2;
-                p.sageTeaActive = false;
-                systemNotify(`Infusión del Sabio consumida: Ganancia de INT duplicada (+${intGain.toFixed(2)} INT).`, "purple");
-            }
             p.stats.int = +(p.stats.int + intGain).toFixed(2);
         }
         if (p.timeStats) {
@@ -969,21 +959,8 @@ function executeSealSuccess(isCrit = false) {
         }
     }
 
-    while (p.xp >= p.maxXp) {
-        p.level++;
-        p.xp -= p.maxXp;
-        p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
-        p.hp = maxHP;
-        p.sp = 100;
-        p.crystals = (p.crystals || 0) + 2;
-        if (p.fallenSoulsPendingNextLvl) {
-            p.fallenSoulsPendingNextLvl = false;
-            p.phoenixFeatherActive = currentDayStr;
-            p.arcticShield = (p.arcticShield || 0) + 120;
-            systemNotify("¡BENDICIÓN DE NIVEL ACTIVADA [Protección de las Almas Caídas]! «Jehová guardará tu salida y tu entrada» (Salmos 121:8). Seguro de vida celestial activo hoy y +120 de Escudo de Gracia.", "dungeon_major");
-        }
-        systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM).`, "gold");
-    }
+    if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
+    else p.xp += finalXP;
 
     pendingReward = null;
     ensureShadowStructure();
