@@ -3583,6 +3583,171 @@ body.penalty-active .nav {
     padding: 2px 4px;
 }
 
+.sl-stat-points-banner {
+    margin: 2px 4px 10px 4px;
+    padding: 7px 10px;
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78em;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: #e0f2fe;
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.08), rgba(0, 229, 255, 0.24), rgba(0, 229, 255, 0.08));
+    border: 1px solid rgba(125, 211, 252, 0.8);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35), inset 0 0 10px rgba(0, 229, 255, 0.14);
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.9);
+    animation: slStatBannerGlow 1.9s ease-in-out infinite;
+}
+
+@keyframes slStatBannerGlow {
+    0%, 100% { box-shadow: 0 0 10px rgba(0, 229, 255, 0.28), inset 0 0 8px rgba(0, 229, 255, 0.12); }
+    50% { box-shadow: 0 0 20px rgba(0, 229, 255, 0.62), inset 0 0 14px rgba(0, 229, 255, 0.24); }
+}
+
+.sl-attr-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.sl-stat-plus-btn {
+    appearance: none;
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid #7dd3fc;
+    color: #ffffff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em;
+    font-weight: 700;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.38);
+    transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    flex-shrink: 0;
+}
+
+.sl-stat-plus-btn:active {
+    transform: scale(0.92);
+    background: rgba(0, 229, 255, 0.35);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.85);
+}
+
+/* Modal Canon de Extracción de Sombra (3 Intentos) */
+.sl-arise-overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(88, 28, 135, 0.35), rgba(2, 6, 18, 0.96) 72%);
+    backdrop-filter: blur(8px);
+    z-index: 13600;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+}
+
+.sl-arise-pips {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin: 4px 0 12px 0;
+}
+
+.sl-arise-pip {
+    width: 11px;
+    height: 11px;
+    transform: rotate(45deg);
+    background: #030a18;
+    border: 1.5px solid rgba(192, 132, 252, 0.45);
+    transition: all 0.25s ease;
+}
+
+.sl-arise-pip.pip-current {
+    border-color: #e9d5ff;
+    background: rgba(168, 85, 247, 0.45);
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.9);
+    transform: rotate(45deg) scale(1.18);
+}
+
+.sl-arise-pip.pip-fail {
+    border-color: #ff2a55;
+    background: rgba(255, 42, 85, 0.55);
+    box-shadow: 0 0 10px rgba(255, 42, 85, 0.8);
+}
+
+.sl-arise-pip.pip-success {
+    border-color: #7dd3fc;
+    background: #00e5ff;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.95);
+}
+
+.sl-arise-silhouette {
+    width: 158px;
+    height: 158px;
+    margin: 0 auto 10px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 0 20px rgba(168, 85, 247, 0.85));
+    animation: slAriseFloat 2.4s ease-in-out infinite;
+}
+
+.sl-arise-silhouette.aura-fail {
+    filter: drop-shadow(0 0 22px rgba(255, 42, 85, 0.78)) saturate(0.45);
+    opacity: 0.72;
+    animation: none;
+}
+
+.sl-arise-silhouette.aura-success {
+    filter: drop-shadow(0 0 26px rgba(0, 229, 255, 0.95));
+}
+
+@keyframes slAriseFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+.sl-arise-modal.arise-shake {
+    animation: slAriseShake 0.42s ease-in-out;
+}
+
+@keyframes slAriseShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+}
+
+.sl-arise-feedback {
+    background: rgba(8, 12, 28, 0.88);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    padding: 10px 12px;
+    font-size: 0.84em;
+    line-height: 1.45;
+    margin-bottom: 14px;
+}
+
+.sl-arise-surge-btn {
+    width: 100%;
+    padding: 13px !important;
+    font-size: 1.02em !important;
+    letter-spacing: 2.5px !important;
+    border-color: #c084fc !important;
+    background: linear-gradient(90deg, rgba(88, 28, 135, 0.65), rgba(14, 165, 233, 0.45), rgba(88, 28, 135, 0.65)) !important;
+    box-shadow: 0 0 18px rgba(168, 85, 247, 0.55) !important;
+}
+
+.sl-arise-subhint {
+    margin-top: 9px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.66em;
+    color: #94a3b8;
+    letter-spacing: 0.6px;
+}
+
 /* Trazador de Disciplina 14 Días (Integrado a Ventana ESTADO) */
 .sl-streak-14-wrap {
     margin: 2px 0;

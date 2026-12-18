@@ -472,7 +472,8 @@ function populateMissionEvaluationModal() {
     let hasWolfTitle = Array.isArray(p.titles) && p.titles.some(t => t.id === 't_wolf_slayer');
     let wolfStudyXpMult = (pendingReward.type === 'study' && hasWolfTitle) ? 1.05 : 1.0;
 
-    let previewXP = Math.floor((pendingReward.xp || 0) * igrisBuff * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult);
+    let streakMult = (typeof getStreakXpMultiplier === "function") ? getStreakXpMultiplier() : 1.0;
+    let previewXP = Math.floor((pendingReward.xp || 0) * igrisBuff * rankSXpMult * voidMult * copperFocusMult * wolfStudyXpMult * streakMult);
 
     let previewGold = 0;
     if ((p.starStreamNext || (p.starStreamCharges && p.starStreamCharges > 0)) && (pendingReward.gold || 0) > 0) {
@@ -691,7 +692,10 @@ function checkLevelUpAfterSeal(maxHP, currentDayStr) {
     while (p.xp >= p.maxXp) {
         p.level++;
         p.xp -= p.maxXp;
-        p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
+        p.maxXp = (typeof getRequiredXpForLevel === "function")
+            ? getRequiredXpForLevel(p.level)
+            : (p.level < 40 ? Math.floor(55 + ((p.level - 1) * 10)) : Math.floor(450 + ((p.level - 40) * 18)));
+        p.statPoints = (p.statPoints || 0) + 3;
         p.hp = maxHP;
         p.sp = 100;
         p.crystals = (p.crystals || 0) + 2;
@@ -701,7 +705,7 @@ function checkLevelUpAfterSeal(maxHP, currentDayStr) {
             p.arcticShield = (p.arcticShield || 0) + 120;
             systemNotify("¡BENDICIÓN DE NIVEL ACTIVADA [Protección de las Almas Caídas]! «Jehová guardará tu salida y tu entrada» (Salmos 121:8). Seguro de vida celestial activo hoy y +120 de Escudo de Gracia.", "dungeon_major");
         }
-        systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM).`, "gold");
+        systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM, +3 Puntos de Atributo).`, "gold");
     }
 }
 
@@ -780,8 +784,11 @@ function executeSealRankC() {
         }
     }
 
+    let cStreakMult = (typeof getStreakXpMultiplier === "function") ? getStreakXpMultiplier() : 1.0;
+    let displayCXP = Math.floor(finalXP * cStreakMult);
+    let cStreakPct = Math.round((cStreakMult - 1) * 100);
     if (typeof playSystemSound === "function") playSystemSound('check');
-    systemNotify(`[RANGO C — MÍNIMO VIABLE]: +${finalXP} XP (40%), 0 G y +${mpGain} MP. 0 penalización de HP y Racha Perfecta protegida.`, "info");
+    systemNotify(`[RANGO C — MÍNIMO VIABLE]: +${displayCXP} XP (40%${cStreakPct > 0 ? ', +' + cStreakPct + '% racha' : ''}), 0 G y +${mpGain} MP. 0 penalización de HP y Racha Perfecta protegida.`, "info");
 
     pendingReward = null;
     if (typeof updateHUD === "function") updateHUD();
@@ -1034,7 +1041,10 @@ function executeSealSuccess(forcedCrit = false) {
             systemNotify(`¡SELLO CRÍTICO EN RANGO S! +15% EXP, +${mpGain} MP y -5 Fatiga por precisión absoluta.`, "gold");
         }
     } else if (pendingReward.type !== 'penalty') {
-        systemNotify(`[RANGO S COMPLETADO]: Directiva sellada (+${finalXP} XP${finalGold > 0 ? ', +' + finalGold + ' G' : ''}, +${mpGain} MP).`, "success");
+        let sStreakMult = (typeof getStreakXpMultiplier === "function") ? getStreakXpMultiplier() : 1.0;
+        let displaySXP = Math.floor(finalXP * sStreakMult);
+        let sStreakPct = Math.round((sStreakMult - 1) * 100);
+        systemNotify(`[RANGO S COMPLETADO]: Directiva sellada (+${displaySXP} XP${sStreakPct > 0 ? ' [+' + sStreakPct + '% racha]' : ''}${finalGold > 0 ? ', +' + finalGold + ' G' : ''}, +${mpGain} MP).`, "success");
     }
 
     if (typeof _evalArcSealHook === "function") _evalArcSealHook(isCrit, pendingReward);
@@ -1605,9 +1615,11 @@ function renderShadowSanctuary() {
                 ? `<div style="color:#e0f2fe; font-weight:700; font-size:0.74em; margin-bottom:3px;">${meta.activeName.toUpperCase()} (-${effCost}MP)</div><div>${dynTxt.active}</div>`
                 : `<div style="color:#7dd3fc; font-weight:700; font-size:0.72em; margin-bottom:3px;">DRENAJE: -${meta.mpDrain} MP/MIN</div><div>${dynTxt.passive}</div>`;
 
+            let isAriseCd = (!st.unlocked && st.ariseCooldownUntil && now < st.ariseCooldownUntil);
+            let ariseCdMins = isAriseCd ? Math.ceil((st.ariseCooldownUntil - now) / 60000) : 0;
             let dockHtml = !st.unlocked
                 ? `<div class="sl-cmd-action-dock" style="grid-template-columns: 1fr;" onclick="event.stopPropagation()">
-                    <div class="sl-dock-chip primary-chip" onclick="unlockCommanderWithCrystals('${key}')">${getHoloLockSVG(10, "#ffffff")} EXTRAER (4 CM)</div>
+                    <div class="sl-dock-chip ${isAriseCd ? '' : 'primary-chip'}" onclick="unlockCommanderWithCrystals('${key}')">${getHoloLockSVG(10, "#ffffff")} ${isAriseCd ? `REPOSO (${ariseCdMins}m)` : 'EXTRAER (4 CM)'}</div>
                    </div>`
                 : `<div class="sl-cmd-action-dock" onclick="event.stopPropagation()">
                     <div class="sl-dock-chip ${isEquipped ? '' : 'primary-chip'}" onclick="${isCooldown ? '' : `toggleEquipCommander('${key}')`}">${isCooldown ? 'REPOSO' : (isEquipped ? 'GUARDAR' : '¡SURGE!')}</div>
@@ -2196,12 +2208,194 @@ function playAriseExtractionAnim(cmdId, isSuccess, chancePct, onDone) {
     }, 1500);
 }
 
+let _activeAriseSession = null;
+
+function getAriseAttemptChance(attemptIdx) {
+    const baseSteps = [45, 70, 95];
+    const base = baseSteps[Math.min(2, Math.max(0, attemptIdx))];
+    const intVal = (p && p.stats && Number.isFinite(p.stats.int)) ? p.stats.int : 1.0;
+    const intBonus = Math.max(0, Math.floor((intVal - 1.0) * 6));
+    const buffBonus = (p && p.extractionBuffUntil && Date.now() < p.extractionBuffUntil) ? 15 : 0;
+    return Math.min(99, base + intBonus + buffBonus);
+}
+
+function renderAriseExtractionModalState(cmdId, feedbackText = '', feedbackTone = 'info', finishedState = null) {
+    let ov = document.getElementById('sl-arise-extraction-overlay');
+    if (!ov || !_activeAriseSession || _activeAriseSession.cmdId !== cmdId) return;
+    let meta = COMMANDERS_META[cmdId];
+    if (!meta) return;
+
+    let attemptIdx = _activeAriseSession.attemptIdx;
+    let results = _activeAriseSession.results;
+    let chancePct = getAriseAttemptChance(attemptIdx);
+    let cornerSVG = (typeof getBaroqueCornerSVG === "function") ? getBaroqueCornerSVG() : '';
+
+    let pipsHtml = [0, 1, 2].map(i => {
+        let cls = 'sl-arise-pip';
+        if (results[i] === 'fail') cls += ' pip-fail';
+        else if (results[i] === 'success') cls += ' pip-success';
+        else if (i === attemptIdx && !finishedState) cls += ' pip-current';
+        return `<span class="${cls}"></span>`;
+    }).join('');
+
+    let auraCls = finishedState === 'fail' ? 'aura-fail' : (finishedState === 'success' ? 'aura-success' : '');
+    let subBracket = finishedState === 'fail'
+        ? '[ EXTRACCIÓN FALLIDA — 3/3 INTENTOS AGOTADOS ]'
+        : (finishedState === 'success'
+            ? '[ LA SOMBRA HA RESPONDIDO A TU LLAMADO ]'
+            : `[ INTENTO ${attemptIdx + 1} DE 3 — PROBABILIDAD: ${chancePct}% ]`);
+
+    let toneColor = feedbackTone === 'fail' ? '#fca5a5' : (feedbackTone === 'success' ? '#7dd3fc' : '#cbd5e1');
+    let feedbackHtml = feedbackText
+        ? `<div class="sl-arise-feedback" style="color:${toneColor};">${feedbackText}</div>`
+        : `<div class="sl-arise-feedback" style="color:#bae6fd;">El maná oscuro rodea los restos de <b>${meta.name}</b>. Pronuncia la orden de extracción.</div>`;
+
+    let actionHtml = finishedState === 'fail'
+        ? `<button type="button" class="btn btn-red" style="width:100%; padding:12px;" onclick="closeAriseExtractionModal()">[ CERRAR (ENFRIAMIENTO: 1 HORA) ]</button>`
+        : `<button type="button" id="sl-arise-surge-btn" class="btn btn-main sl-arise-surge-btn" onclick="executeAriseAttempt('${cmdId}')">[ ¡SURGE! ]</button>`;
+
+    let remainingHint = !finishedState
+        ? `<div class="sl-arise-subhint">INTENTO ${attemptIdx + 1}/3 • 45% → 70% → 95% (+${Math.max(0, Math.floor((((p && p.stats) ? p.stats.int : 1) - 1) * 6))}% INT${(p && p.extractionBuffUntil && Date.now() < p.extractionBuffUntil) ? ' • +15% ORBE' : ''})</div>`
+        : '';
+
+    ov.innerHTML = `
+        <div class="sl-holo-frame sl-arise-modal ${finishedState === 'fail' ? 'arise-shake' : ''}" style="width:100%; max-width:410px; cursor:default;">
+            <div class="sl-holo-rail top"><span class="rail-core"></span></div>
+            <div class="sl-holo-glass">
+                <div class="sl-holo-inner-box" style="padding:20px 16px; text-align:center;">
+                    <span class="sl-baroque-corner tl">${cornerSVG}</span>
+                    <span class="sl-baroque-corner tr">${cornerSVG}</span>
+                    <span class="sl-baroque-corner bl">${cornerSVG}</span>
+                    <span class="sl-baroque-corner br">${cornerSVG}</span>
+                    <div class="sl-holo-header-row" style="margin-bottom:8px;">
+                        <div class="sl-excl-square"><span class="sl-excl-circle-inner">!</span></div>
+                        <div class="sl-title-rect">EXTRACCIÓN DE SOMBRA</div>
+                    </div>
+                    <div class="sl-holo-subbracket" style="margin-bottom:10px; color:${finishedState === 'fail' ? '#fca5a5' : '#c084fc'};">
+                        ${subBracket}
+                    </div>
+                    <div class="sl-arise-pips">${pipsHtml}</div>
+                    <div class="sl-arise-silhouette ${auraCls}">
+                        ${getCommanderSVG(cmdId)}
+                    </div>
+                    <div style="font-family:'Exo 2', sans-serif; font-size:1.15em; font-weight:700; color:#ffffff; letter-spacing:1.4px; margin-bottom:6px; text-shadow:0 0 12px rgba(168,85,247,0.8);">
+                        ${meta.name.toUpperCase()}
+                    </div>
+                    ${feedbackHtml}
+                    ${actionHtml}
+                    ${remainingHint}
+                </div>
+            </div>
+            <div class="sl-holo-rail bottom"><span class="rail-core"></span></div>
+        </div>
+    `;
+}
+
+window.openAriseExtractionModal = function(cmdId) {
+    let old = document.getElementById('sl-arise-extraction-overlay');
+    if (old) old.remove();
+
+    let ov = document.createElement('div');
+    ov.id = 'sl-arise-extraction-overlay';
+    ov.className = 'sl-arise-overlay';
+    document.body.appendChild(ov);
+
+    _activeAriseSession = {
+        cmdId: cmdId,
+        attemptIdx: 0,
+        results: ['pending', 'pending', 'pending'],
+        busy: false
+    };
+    renderAriseExtractionModalState(cmdId);
+    if (typeof playSystemSound === "function") playSystemSound('info');
+};
+
+window.closeAriseExtractionModal = function() {
+    let ov = document.getElementById('sl-arise-extraction-overlay');
+    if (ov) ov.remove();
+    _activeAriseSession = null;
+    if (typeof renderShadowSanctuary === "function") renderShadowSanctuary();
+};
+
+window.executeAriseAttempt = function(cmdId) {
+    if (!_activeAriseSession || _activeAriseSession.cmdId !== cmdId || _activeAriseSession.busy) return;
+    ensureShadowStructure();
+    let st = p.shadowArmy[cmdId];
+    let meta = COMMANDERS_META[cmdId];
+    if (!st || !meta) {
+        closeAriseExtractionModal();
+        return;
+    }
+
+    _activeAriseSession.busy = true;
+    let btn = document.getElementById('sl-arise-surge-btn');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '[ INVOCANDO... ]';
+    }
+
+    let attemptIdx = _activeAriseSession.attemptIdx;
+    let chancePct = getAriseAttemptChance(attemptIdx);
+    let isSuccess = (Math.random() * 100) < chancePct;
+
+    if (typeof playSystemSound === "function") playSystemSound(isSuccess ? 'monarch_awakening' : 'danger');
+    if (navigator.vibrate) { try { navigator.vibrate(isSuccess ? [40, 50, 120] : [80, 40, 80]); } catch (e) {} }
+
+    setTimeout(() => {
+        if (!_activeAriseSession || _activeAriseSession.cmdId !== cmdId) return;
+        let now = Date.now();
+        if (isSuccess) {
+            _activeAriseSession.results[attemptIdx] = 'success';
+            if (cmdId === 'igris') p.igrisExtractedCanon = true;
+            st.unlocked = true;
+            st.ariseCooldownUntil = null;
+            saveData();
+            if (typeof updateHUD === "function") updateHUD();
+
+            let ov = document.getElementById('sl-arise-extraction-overlay');
+            if (ov) ov.remove();
+            _activeAriseSession = null;
+
+            playAriseExtractionAnim(cmdId, true, chancePct, () => {
+                openShadowBestowNameModal(cmdId);
+            });
+            return;
+        }
+
+        _activeAriseSession.results[attemptIdx] = 'fail';
+        if (attemptIdx < 2) {
+            _activeAriseSession.attemptIdx = attemptIdx + 1;
+            _activeAriseSession.busy = false;
+            const nextChance = getAriseAttemptChance(_activeAriseSession.attemptIdx);
+            const msg = attemptIdx === 0
+                ? `La sombra de <b>${meta.name}</b> ha resistido el llamado (${chancePct}% prob.). Te quedan <b>2 intentos</b> (${nextChance}% en el siguiente).`
+                : `La voluntad de <b>${meta.name}</b> flaquea (${chancePct}% prob.). <b>¡Último intento!</b> (${nextChance}% de éxito).`;
+            renderAriseExtractionModalState(cmdId, msg, 'fail');
+        } else {
+            _activeAriseSession.busy = false;
+            st.ariseCooldownUntil = now + (1 * 3600000);
+            if (typeof _evalArcAriseFail === "function") _evalArcAriseFail();
+            saveData();
+            if (typeof updateHUD === "function") updateHUD();
+            if (typeof renderShadowSanctuary === "function") renderShadowSanctuary();
+
+            systemNotify(`💀 Los 3 intentos de extracción fallaron. El alma de [${meta.name}] regresó al vacío (enfriamiento: 1 Hora).`, "danger");
+            renderAriseExtractionModalState(
+                cmdId,
+                `Las 3 invocaciones fallaron. El alma de <b>${meta.name}</b> se disipó en el vacío y reposará durante <b>1 Hora</b>.`,
+                'fail',
+                'fail'
+            );
+        }
+    }, 520);
+};
+
 function unlockCommanderWithCrystals(cmdId) {
     ensureShadowStructure();
     let st = p.shadowArmy[cmdId];
     let meta = COMMANDERS_META[cmdId];
     if (!st || !meta) return;
-        if (st.unlocked) {
+    if (st.unlocked) {
         systemNotify(`${meta.name} ya forma parte de tu ejército.`, "info");
         return;
     }
@@ -2216,32 +2410,18 @@ function unlockCommanderWithCrystals(cmdId) {
         systemNotify(`⏳ El alma de ${meta.name} sigue oculta en el vacío. Espera ${minsLeft} min.`, "danger");
         return;
     }
+    if (_activeAriseSession && _activeAriseSession.cmdId === cmdId) {
+        return;
+    }
     if ((p.crystals || 0) < 4) {
-        systemNotify("Necesitas 4 Cristales de Maná (CM) para forzar la extracción real.", "danger");
+        systemNotify("Necesitas 4 Cristales de Maná (CM) para iniciar la extracción real.", "danger");
         return;
     }
     p.crystals -= 4;
+    saveData();
+    if (typeof updateHUD === "function") updateHUD();
 
-    let baseChance = 55 + Math.floor(((p.stats ? p.stats.int : 1) - 1) * 12);
-    if (p.extractionBuffUntil && now < p.extractionBuffUntil) baseChance += 30;
-    let chancePct = Math.min(95, baseChance);
-    let isSuccess = (Math.random() * 100) <= chancePct;
-
-    playAriseExtractionAnim(cmdId, isSuccess, chancePct, () => {
-        if (isSuccess) {
-            if (cmdId === 'igris') p.igrisExtractedCanon = true;
-            st.unlocked = true;
-            st.ariseCooldownUntil = null;
-            saveData();
-            openShadowBestowNameModal(cmdId);
-        } else {
-            st.ariseCooldownUntil = now + (3 * 3600000);
-            if (typeof _evalArcAriseFail === "function") _evalArcAriseFail();
-            systemNotify(`💀 Extracción Fallida (${chancePct}% prob.). El alma de [${meta.name}] resistió el llamado y se ocultó por 3 Horas.`, "danger");
-            saveData();
-            if (typeof updateHUD === "function") updateHUD();
-        }
-    });
+    openAriseExtractionModal(cmdId);
 }
 
 function openShadowBestowNameModal(cmdId) {

@@ -613,9 +613,31 @@ function switchTab(tab, idx, force = false) {
 }
 
 
+window.allocateStatPoint = function(statKey) {
+    if (!p || !p.stats || !['str', 'int', 'agi'].includes(statKey)) return;
+    if (typeof ensureStatPoints === 'function') ensureStatPoints();
+    let avail = Math.floor(p.statPoints || 0);
+    if (avail <= 0) return;
+
+    p.statPoints = Math.max(0, avail - 1);
+    p.stats[statKey] = +((p.stats[statKey] || 1.0) + 0.10).toFixed(2);
+
+    let maxHP = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
+    let maxMP = Math.floor(1000 + ((p.stats.int - 1) * 1000));
+    if (!p.magmaOverheal && p.hp > maxHP) p.hp = maxHP;
+    if ((p.mp || 0) > maxMP) p.mp = maxMP;
+
+    if (typeof playSystemSound === 'function') playSystemSound('check');
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch (e) {} }
+    if (typeof saveData === 'function') saveData();
+    if (typeof updateHUD === 'function') updateHUD();
+    if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
+};
+
 function renderStatusRadarProfile() {
     let tabProf = document.getElementById('tab-profile');
     if (!tabProf || !p || !p.stats) return;
+    if (typeof ensureStatPoints === 'function') ensureStatPoints();
 
     let statusCard = document.getElementById('sl-status-master-card');
     if (!statusCard) {
@@ -668,6 +690,7 @@ function renderStatusRadarProfile() {
     let apVal = Math.floor(strVal * 1.2 + agiVal * 0.5);
     let bearsOn = p.infantry && p.infantry.bears && !(p.infantryDisabled && p.infantryDisabled.bears);
     let defVal = Math.floor(strVal * 1.1 + (bearsOn ? p.infantry.bears * 2 : 0));
+    let availStatPts = Math.floor(p.statPoints || 0);
 
     let discCount = Array.isArray(p.discoveredArcs) ? p.discoveredArcs.length : 0;
     let bioDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
@@ -681,6 +704,7 @@ function renderStatusRadarProfile() {
     let profSig = [
         p.playerName || 'CRISTIAN', p.level, hunterClass, hunterTitle, hunterRank,
         strVal, intVal, agiVal, disVal, spiVal, apVal, defVal, p.perfectDays || 0,
+        availStatPts,
         discCount, Array.isArray(p.honorLogs) ? p.honorLogs.length : 0,
         isSleeping ? 1 : 0, isVigilActiveTonight ? 1 : 0, vigilLeft, histKey
     ].join('|');
@@ -725,7 +749,12 @@ function renderStatusRadarProfile() {
         cellsHtml += `<div class="sl-streak-day-cell ${milestoneCls} ${node.cls}" title="${node.title}"></div>`;
     });
 
-
+    let statPtsBannerHtml = availStatPts > 0
+        ? `<div class="sl-stat-points-banner">[ PUNTOS DISPONIBLES: ${availStatPts} ]</div>`
+        : '';
+    const statPlusBtn = (key) => availStatPts > 0
+        ? `<button type="button" class="sl-stat-plus-btn" onclick="allocateStatPoint('${key}')" aria-label="Asignar punto a ${key.toUpperCase()}">[ + ]</button>`
+        : '';
 
     let gearSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px #00e5ff);"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
     let cubeSvg = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#7dd3fc" stroke-width="2" style="margin-right:3px; filter:drop-shadow(0 0 4px #00e5ff);"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7"/><circle cx="12" cy="12" r="2.5" fill="#ffffff"/></svg>`;
@@ -757,17 +786,19 @@ function renderStatusRadarProfile() {
 
         <div class="sl-status-divider"></div>
 
+        ${statPtsBannerHtml}
+
         <div class="sl-status-attrs-grid">
             <div>
-                <div>FUERZA : <b>${strVal}</b></div>
-                <div>INTELIGENCIA : <b>${intVal}</b></div>
+                <div class="sl-attr-row"><span>FUERZA : <b>${strVal}</b></span>${statPlusBtn('str')}</div>
+                <div class="sl-attr-row"><span>INTELIGENCIA : <b>${intVal}</b></span>${statPlusBtn('int')}</div>
                 <div>DISCIPLINA : <b>${disVal}</b></div>
                 <div>ESPÍRITU : <b>${spiVal}</b></div>
             </div>
             <div>
                 <div>PA (ATAQUE) : <b>${apVal}</b></div>
                 <div>DEF (DEFENSA) : <b>${defVal}</b></div>
-                <div>AGILIDAD : <b>${agiVal}</b></div>
+                <div class="sl-attr-row"><span>AGILIDAD : <b>${agiVal}</b></span>${statPlusBtn('agi')}</div>
                 <div>RACHA : <b>${p.perfectDays || 0} DÍAS</b></div>
             </div>
         </div>
@@ -1687,7 +1718,7 @@ function startStudy(mins) {
         p.activeStudySession = null;
         saveData();
         closeModal('study-modal');
-        let baseXP = totalStudyTime === 5 ? 50 : 180;
+        let baseXP = totalStudyTime === 5 ? 70 : 252;
         let baseGold = totalStudyTime === 5 ? 20 : 80;
         openSealModal({ type: 'study', title: `Cámara de Focus (${totalStudyTime} min)`, mins: totalStudyTime, xp: baseXP, gold: baseGold, timerMet: true });
         return;
@@ -1753,7 +1784,7 @@ function stopStudy() {
     }
 
     studySessionCompleted = false;
-    let baseXP = totalStudyTime === 5 ? 50 : 180;
+    let baseXP = totalStudyTime === 5 ? 70 : 252;
     let baseGold = totalStudyTime === 5 ? 20 : 80;
 
     if (typeof openSealModal === 'function') {

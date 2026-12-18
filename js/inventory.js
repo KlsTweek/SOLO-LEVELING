@@ -2352,7 +2352,10 @@ function sanitizeImportedSoul(raw) {
     };
     raw.level = Math.floor(num(raw.level, 1, 1));
     raw.xp = Math.floor(num(raw.xp, 0, 0));
-    raw.maxXp = (typeof getRequiredXpForLevel === 'function') ? getRequiredXpForLevel(raw.level) : num(raw.maxXp, 150, 50);
+    raw.maxXp = (typeof getRequiredXpForLevel === 'function') ? getRequiredXpForLevel(raw.level) : num(raw.maxXp, 55, 50);
+    raw.statPoints = Math.floor(num(raw.statPoints, 0, 0));
+    if (typeof raw.statPointsMigratedV1 === 'boolean') raw.statPointsMigratedV1 = raw.statPointsMigratedV1;
+    if (typeof raw.xpCurveAgileMigratedV6 === 'boolean') raw.xpCurveAgileMigratedV6 = raw.xpCurveAgileMigratedV6;
     raw.hp = num(raw.hp, 100, 0);
     raw.sp = num(raw.sp, 100, 0);
     raw.mp = num(raw.mp, 0, 0);
@@ -2397,6 +2400,7 @@ function importData(event) {
                 const applySoul = () => {
                     p = cleanSoul;
                     if (typeof ensureLifeModules === 'function') ensureLifeModules();
+                    if (typeof ensureStatPoints === 'function') ensureStatPoints();
                     if (typeof ensureSevenSlotEquipment === 'function') ensureSevenSlotEquipment();
                     if (typeof ensureShadowStructure === 'function') ensureShadowStructure();
                     saveData();

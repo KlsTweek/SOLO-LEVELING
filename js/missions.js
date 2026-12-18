@@ -2735,7 +2735,7 @@ window.openDailyQuestClearRewardModal = function() {
                             [ 1. RECUPERACIÓN DE ESTADO (100% HP / 0 FATIGA) ]
                         </button>
                         <button class="btn" style="width:100%; padding:11px;" onclick="claimDailyClearChoice(2)">
-                            [ 2. PUNTOS DE ESTADO (+0.05 FUE / INT / AGI) ]
+                            [ 2. +3 PUNTOS DE ATRIBUTO LIBRES ]
                         </button>
                         <button class="btn" style="width:100%; padding:11px;" onclick="claimDailyClearChoice(3)">
                             [ 3. CAJA ALEATORIA BENDITA (+1 SUMINISTRO) ]
@@ -2766,12 +2766,9 @@ window.claimDailyClearChoice = function(choiceNum) {
         p.mp = Math.min(maxM, (p.mp || 0) + 250);
         systemNotify("[Recompensa de Misión Diaria]: Estado restaurado al 100% (HP lleno, 0 Fatiga y +250 MP).", "gold");
     } else if (choiceNum === 2) {
-        if (p.stats) {
-            p.stats.str = +(p.stats.str + 0.05).toFixed(2);
-            p.stats.int = +(p.stats.int + 0.05).toFixed(2);
-            p.stats.agi = +(p.stats.agi + 0.05).toFixed(2);
-        }
-        systemNotify("[Recompensa de Misión Diaria]: Puntos de Estado asimilados (+0.05 STR, +0.05 INT, +0.05 AGI).", "gold");
+        if (typeof ensureStatPoints === 'function') ensureStatPoints();
+        p.statPoints = Math.floor(p.statPoints || 0) + 3;
+        systemNotify("[Recompensa de Misión Diaria]: +3 Puntos de Atributo Libres añadidos. Asígnalos en la ventana ESTADO.", "gold");
     } else {
         let boxObj = (typeof shopDB !== 'undefined') ? shopDB.find(x => x.id === 'p_box_s' || x.id === 'p_box_b') : null;
         if (boxObj) p.inventory.push({...boxObj, type: 'box'});
@@ -2781,6 +2778,7 @@ window.claimDailyClearChoice = function(choiceNum) {
 
     saveData();
     if (typeof updateHUD === 'function') updateHUD();
+    if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
     renderRoutine();
     syncDailyGoalFooterStatus();
 };

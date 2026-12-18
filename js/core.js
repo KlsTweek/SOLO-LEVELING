@@ -43,7 +43,8 @@ function _safeSetStorage(key, val) {
 }
 
 let p = JSON.parse(_safeGetStorage('SL_Player_' + VERSION) || 'null') || {
-    level: 1, xp: 0, maxXp: 150, hp: 100, sp: 100, mp: 0,
+    level: 1, xp: 0, maxXp: 55, hp: 100, sp: 100, mp: 0,
+    statPoints: 0, statPointsMigratedV1: true, xpCurveAgileMigratedV6: true,
     gold: 0, crystals: 0,
     finances: { freeBalance: 0, vaultGoals: [] },
     dungeonKeys: { rankE: 0, rankD: 0, rankC: 0, rankB: 0, rankA: 0, rankS: 0, rankSSS: 0 },
@@ -163,6 +164,7 @@ function loadData() {
     if (saved) {
         p = saved;
         ensureLifeModules();
+        if (typeof ensureStatPoints === 'function') ensureStatPoints();
         return true;
     }
     return false;
@@ -579,20 +581,52 @@ function sysLog(msg) {
 }
 
 function getRequiredXpForLevel(lvl) {
-    // Curva del Manhwa (Nivel 1 al 146 alcanzable): Niv 1 = 100 XP, Niv 40 = 800 XP, Niv 100 = 1880 XP
-    return Math.floor(100 + ((Math.max(1, lvl) - 1) * 18));
+    // Curva ágil Temporadas 1 y 2: Niv 1-39 = 55 + (lvl-1)*10 (~2 semanas a Igris Niv. 40), Niv 40+ = 450 + (lvl-40)*18
+    const safeLvl = Math.max(1, Math.floor(lvl || 1));
+    if (safeLvl < 40) {
+        return Math.floor(55 + ((safeLvl - 1) * 10));
+    }
+    return Math.floor(450 + ((safeLvl - 40) * 18));
 }
 
+function ensureStatPoints() {
+    if (!p) return 0;
+    if (typeof p.statPoints !== 'number' || !Number.isFinite(p.statPoints) || p.statPoints < 0) {
+        p.statPoints = 0;
+    } else {
+        p.statPoints = Math.floor(p.statPoints);
+    }
+    return p.statPoints;
+}
+window.ensureStatPoints = ensureStatPoints;
+
+function getStreakXpMultiplier() {
+    if (!p) return 1.0;
+    const days = Math.max(0, Math.floor(p.perfectDays || 0));
+    const bonusPct = Math.min(35, days * 5);
+    return +(1 + (bonusPct / 100)).toFixed(2);
+}
+window.getStreakXpMultiplier = getStreakXpMultiplier;
+
 window.grantPlayerXP = function(amount = 0) {
-    if (!p) return;
-    if (amount > 0) p.xp = (p.xp || 0) + amount;
+    if (!p) return 0;
+    ensureStatPoints();
+    let appliedAmount = 0;
+    if (amount > 0) {
+        const streakMult = getStreakXpMultiplier();
+        appliedAmount = Math.floor(amount * streakMult);
+        p.xp = (p.xp || 0) + appliedAmount;
+    }
     let leveledUp = false;
     let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
     while (p.xp >= p.maxXp) {
         leveledUp = true;
         p.level++;
         p.xp -= p.maxXp;
-        p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
+        p.maxXp = (typeof getRequiredXpForLevel === "function")
+            ? getRequiredXpForLevel(p.level)
+            : (p.level < 40 ? Math.floor(55 + ((p.level - 1) * 10)) : Math.floor(450 + ((p.level - 40) * 18)));
+        p.statPoints = (p.statPoints || 0) + 3;
         let maxHP = (typeof calculateHunterMaxHP === "function") ? calculateHunterMaxHP() : 100;
         let maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
         p.hp = maxHP;
@@ -608,10 +642,11 @@ window.grantPlayerXP = function(amount = 0) {
             }
         }
         if (typeof systemNotify === "function") {
-            systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM).`, "gold");
+            systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM, +3 Puntos de Atributo).`, "gold");
         }
     }
     if (leveledUp && typeof saveData === "function") saveData();
+    return appliedAmount;
 };
 
 function migrateToManhwaXpCurve() {
@@ -650,6 +685,39 @@ function migrateToManhwaXpCurve() {
         }, 900);
     }
     saveData();
+}
+
+function migrateAgileCurveAndStatPoints() {
+    if (!p) return;
+    let changed = false;
+
+    ensureStatPoints();
+    if (!p.statPointsMigratedV1) {
+        p.statPointsMigratedV1 = true;
+        changed = true;
+        const lvl = Math.max(1, Math.floor(p.level || 1));
+        if (lvl > 1) {
+            const retroPts = (lvl - 1) * 3;
+            p.statPoints = (p.statPoints || 0) + retroPts;
+            setTimeout(() => {
+                if (typeof systemNotify === "function") {
+                    systemNotify(`[SISTEMA]: Migración retroactiva completada. Recibes +${retroPts} Puntos de Atributo libres (Nivel ${lvl}). Asígnalos en ESTADO.`, "gold");
+                }
+                if (typeof renderStatusRadarProfile === "function") renderStatusRadarProfile();
+            }, 1100);
+        }
+    }
+
+    if (!p.xpCurveAgileMigratedV6) {
+        p.xpCurveAgileMigratedV6 = true;
+        changed = true;
+        p.maxXp = getRequiredXpForLevel(p.level || 1);
+        if ((p.xp || 0) >= p.maxXp && typeof grantPlayerXP === "function") {
+            grantPlayerXP(0);
+        }
+    }
+
+    if (changed) saveData();
 }
 
 function _hasEq(itemId) {
@@ -1976,6 +2044,7 @@ function initializeSystem() {
         });
     }
     migrateToManhwaXpCurve();
+    migrateAgileCurveAndStatPoints();
     checkDaily();
 
     if (p.penaltyActive) {
