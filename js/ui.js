@@ -1336,19 +1336,11 @@ function updateHUD() {
     if (p.hp <= maxHP) p.magmaOverheal = false;
 
     if (p.xp >= p.maxXp) {
-        while (p.xp >= p.maxXp) {
-            p.level++;
-            p.xp -= p.maxXp;
-            p.maxXp = (typeof getRequiredXpForLevel === "function") ? getRequiredXpForLevel(p.level) : Math.floor(100 + (p.level - 1) * 18);
+        if (typeof grantPlayerXP === "function") {
+            grantPlayerXP(0);
             maxHP = (typeof calculateHunterMaxHP === 'function') ? calculateHunterMaxHP() : 100;
             maxMP = p.stats ? Math.floor(1000 + ((p.stats.int - 1) * 1000)) : 1000;
-            p.hp = maxHP;
-            p.sp = 100;
-            p.mp = maxMP;
-            p.crystals = (p.crystals || 0) + 2;
         }
-        saveData();
-        systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad restaurada al 100% (+2 CM).`, "gold");
     }
 
        p.arcticShield = Math.min(800, Math.max(0, Math.floor(p.arcticShield || 0)));

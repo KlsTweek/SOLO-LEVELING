@@ -239,7 +239,7 @@ const shopDB = [
         cat: "Consumibles",
         icon: "🟣",
         title: "Sangre Corrupta del Monarca",
-        desc: "Frenesí Abisal: Sacrifica -25 HP al beberla, pero tiñe tu barra de EXP de Púrpura Radiante y otorga +50% de experiencia (x1.5) durante 90 minutos.",
+        desc: "Frenesí Abisal: Sacrifica -25 HP al beberla, pero tiñe tu barra de EXP de Púrpura Radiante y otorga EXP x2.0 durante 90 minutos.",
         cost: 640,
         rank: "S",
         type: "item"
