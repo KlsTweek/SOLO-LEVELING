@@ -3,6 +3,42 @@
    ========================================================================== */
 
 let lastFissureCheck = 0;
+let _fissureCountdownTimer = null;
+
+function _clearFissureCountdown() {
+    if (_fissureCountdownTimer) {
+        clearInterval(_fissureCountdownTimer);
+        _fissureCountdownTimer = null;
+    }
+}
+
+function _startFissureCountdown(secondsTotal = 180) {
+    _clearFissureCountdown();
+    let rem = Math.max(1, Math.floor(secondsTotal));
+    const renderVal = () => {
+        let el = document.getElementById('fissure-countdown-val');
+        if (!el) return;
+        let mm = String(Math.floor(rem / 60)).padStart(2, '0');
+        let ss = String(rem % 60).padStart(2, '0');
+        el.textContent = `${mm}:${ss}`;
+    };
+    renderVal();
+    _fissureCountdownTimer = setInterval(() => {
+        rem--;
+        if (rem <= 0) {
+            _clearFissureCountdown();
+            if (activeFissure) {
+                activeFissure = null;
+                if (typeof closeModal === "function") closeModal('fissure-modal');
+                if (typeof systemNotify === "function") {
+                    systemNotify("[ MISIÓN DE EMERGENCIA EXPIRADA ]: La anomalía se disipó antes de recibir respuesta.", "danger");
+                }
+            }
+            return;
+        }
+        renderVal();
+    }, 1000);
+}
 
 function checkFissureSpawn(forcedByIron = false) {
     if (!p || p.penaltyActive || (typeof activeDungeon !== 'undefined' && activeDungeon) || activeFissure) return;
@@ -40,38 +76,48 @@ function checkFissureSpawn(forcedByIron = false) {
 
     let picked = pool[Math.floor(Math.random() * pool.length)];
     let goldMult = forcedByIron ? 3 : 1;
+    let boostedXP = Math.round((picked.xp || 60) * 1.5);
+    let boostedGold = Math.round((picked.gold || 30) * goldMult * 1.5);
 
     activeFissure = {
         title: forcedByIron ? `[MICRO-MISIÓN RELÁMPAGO 3 MIN // IRON] ${picked.title}` : picked.title,
         desc: picked.desc,
         rank: forcedByIron ? "A" : (picked.rank || "C"),
-        xp: picked.xp || 60,
-        gold: (picked.gold || 30) * goldMult,
+        xp: boostedXP,
+        gold: boostedGold,
         mins: forcedByIron ? 3 : (picked.mins || 5),
         ironProtected: forcedByIron
     };
 
-    let titleEl = document.querySelector('.fissure-content .modal-title');
+    let titleEl = document.getElementById('fissure-modal-title');
     if (titleEl) {
-        titleEl.innerHTML = forcedByIron
-            ? `🛡️ MICRO-MISIÓN RELÁMPAGO (3 MIN • ORO x3)`
-            : `⚠️FISURA DETECTADA: RANGO ${activeFissure.rank}`;
+        titleEl.textContent = forcedByIron
+            ? `MISIÓN DE EMERGENCIA // IRON`
+            : `MISIÓN DE EMERGENCIA // RANGO ${activeFissure.rank}`;
+    }
+    let tagEl = document.getElementById('fissure-emergency-tag');
+    if (tagEl) {
+        tagEl.textContent = forcedByIron
+            ? `[ AMENAZA INESPERADA DETECTADA // ORO x3 ]`
+            : `[ AMENAZA INESPERADA DETECTADA // +50% RECOMPENSA ]`;
     }
     let descEl = document.getElementById('fissure-desc');
     if (descEl) {
-        descEl.innerHTML = `<strong style="color:var(--neon-main); display:block; margin-bottom:8px;">${activeFissure.title}</strong>${activeFissure.desc}<br><br><span style="color:var(--text-gold); font-size:0.9em;">Recompensa: +${activeFissure.xp} XP | +${activeFissure.gold} G Base${forcedByIron ? ' (TRIPLE ORO)' : ''}</span>`;
+        descEl.innerHTML = `<strong style="color:#00e5ff; display:block; margin-bottom:8px;">${activeFissure.title}</strong>${activeFissure.desc}<br><br><span style="color:#7dd3fc; font-size:0.9em; font-family:'Share Tech Mono', monospace;">RECOMPENSA MEJORADA: +${activeFissure.xp} XP | +${activeFissure.gold} G Base${forcedByIron ? ' (TRIPLE ORO)' : ''}</span>`;
     }
 
     if (typeof playSystemSound === "function") playSystemSound('kandiaru');
     if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
     if (typeof openModal === "function") openModal('fissure-modal', true);
+    _startFissureCountdown(180);
 }
 
 function acceptFissure() {
+    _clearFissureCountdown();
     if (!activeFissure) return;
     let reward = {
         type: 'fissure',
-        title: activeFissure.title || 'Fisura Dimensional',
+        title: activeFissure.title || 'Misión de Emergencia',
         xp: activeFissure.xp,
         gold: activeFissure.gold,
         mins: activeFissure.mins || 3,
@@ -85,6 +131,7 @@ function acceptFissure() {
 }
 
 function postponeFissure() {
+    _clearFissureCountdown();
     if (!activeFissure) return;
     p.activeEvent = {
         id: "fiss_" + Date.now(),
@@ -98,11 +145,12 @@ function postponeFissure() {
     saveData();
     if (typeof renderRoutine === "function") renderRoutine();
     if (typeof systemNotify === "function") {
-        systemNotify("⚡ Fisura sellada temporalmente en tu Tablón de Misiones.", "gold");
+        systemNotify("⚡ Misión de Emergencia sellada temporalmente en tu Tablón.", "gold");
     }
 }
 
 function fleeFissure() {
+    _clearFissureCountdown();
     let wasIronProtected = activeFissure && activeFissure.ironProtected;
     let ironEquipped = p.equippedShadows && p.equippedShadows.includes('iron');
 
@@ -115,6 +163,6 @@ function fleeFissure() {
         p.sp = Math.max(0, p.sp - 10);
         saveData();
         if (typeof updateHUD === "function") updateHUD();
-        systemNotify("Has huido de la fisura. Tu espíritu se debilita: -10 SP.", "danger");
+        systemNotify("Has huido de la Misión de Emergencia. Tu espíritu se debilita: -10 SP.", "danger");
     }
 }

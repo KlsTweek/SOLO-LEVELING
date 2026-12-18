@@ -500,9 +500,9 @@ function openArcProtocolsModal() {
             </div>`;
         } else {
             return `
-            <div style="background:rgba(2, 6, 16, 0.75); border:1px dashed #1e3a5f; padding:10px 12px; margin-bottom:8px; opacity:0.55;">
-                <div style="color:#64748b; font-weight:700; font-size:0.88em; font-family:'Share Tech Mono', monospace;">🔒 ${arc.title.split('//')[0]} // [ PROTOCOLO CLASIFICADO ]</div>
-                <div style="color:#475569; font-size:0.78em; margin-top:3px;">Interactúa con las funciones del Sistema para desencriptar esta Caja Negra.</div>
+            <div style="background:rgba(2, 6, 16, 0.75); border:1px dashed #1e3a5f; padding:10px 12px; margin-bottom:8px; opacity:0.65;">
+                <div style="color:#64748b; font-weight:700; font-size:0.88em; font-family:'Share Tech Mono', monospace;">🔒 ${arc.title.split('//')[0]} // <span class="sl-censored-glitch">[ █████ ]</span></div>
+                <div style="color:#475569; font-size:0.78em; margin-top:3px;">[ PROTOCOLO CLASIFICADO ] — Interactúa con el Sistema para desencriptar <span class="sl-censored-glitch">[ █████ ]</span>.</div>
             </div>`;
         }
     }).join('');
@@ -573,6 +573,87 @@ window.triggerSealBreakFlash = function(targetEl) {
     fx.className = 'sl-seal-break-flash';
     host.appendChild(fx);
     setTimeout(() => { fx.remove(); }, 360);
+};
+
+let _lvlUpDismissTimer = null;
+window.showLevelUpCinematic = function(prevLvl, newLvl, statPtsGained = 3) {
+    if (typeof flashHudVital === 'function') {
+        flashHudVital('hp');
+        flashHudVital('mp');
+    }
+    let old = document.getElementById('sl-levelup-cinematic-overlay');
+    if (old) old.remove();
+    if (_lvlUpDismissTimer) {
+        clearTimeout(_lvlUpDismissTimer);
+        _lvlUpDismissTimer = null;
+    }
+
+    let ov = document.createElement('div');
+    ov.id = 'sl-levelup-cinematic-overlay';
+    ov.className = 'sl-levelup-overlay';
+    ov.innerHTML = `
+        <div class="sl-holo-frame" style="width:100%; max-width:390px; cursor:pointer;">
+            <div class="sl-holo-rail top"><span class="rail-core"></span></div>
+            <div class="sl-levelup-card">
+                <div class="sl-levelup-tag">[ ¡HAS SUBIDO DE NIVEL! ]</div>
+                <div class="sl-levelup-jump">NV. ${prevLvl}<span class="sl-lvl-arrow">➔</span>NV. ${newLvl}</div>
+                <div class="sl-levelup-meta-row">
+                    <div>[ RECUPERACIÓN DE ESTADO APLICADA ]</div>
+                    <div class="sl-lvl-pts">[ +${statPtsGained} PUNTOS DE ATRIBUTO ]</div>
+                </div>
+                <div class="sl-levelup-dismiss-hint">TOCA PARA CONTINUAR</div>
+            </div>
+            <div class="sl-holo-rail bottom"><span class="rail-core"></span></div>
+        </div>
+    `;
+
+    const dismissNow = () => {
+        if (_lvlUpDismissTimer) {
+            clearTimeout(_lvlUpDismissTimer);
+            _lvlUpDismissTimer = null;
+        }
+        if (!ov.isConnected) return;
+        ov.classList.add('is-closing');
+        setTimeout(() => { if (ov.isConnected) ov.remove(); }, 210);
+    };
+
+    ov.onclick = dismissNow;
+    document.body.appendChild(ov);
+    _lvlUpDismissTimer = setTimeout(dismissNow, 1600);
+};
+
+window.showHiddenQuestOverlay = function(rewardLabel, reasonText) {
+    let old = document.getElementById('sl-hidden-quest-overlay');
+    if (old) old.remove();
+
+    let ov = document.createElement('div');
+    ov.id = 'sl-hidden-quest-overlay';
+    ov.className = 'sl-levelup-overlay';
+    ov.innerHTML = `
+        <div class="sl-holo-frame" style="width:100%; max-width:400px; cursor:pointer;">
+            <div class="sl-holo-rail top"><span class="rail-core"></span></div>
+            <div class="sl-levelup-card sl-hidden-quest-card">
+                <div class="sl-levelup-tag" style="color:#a855f7;">[ MISIÓN OCULTA COMPLETADA ]</div>
+                <div class="sl-levelup-jump" style="font-size:1.15em; letter-spacing:1.4px;">VOLUNTAD EXCEDIDA</div>
+                <div class="sl-levelup-meta-row">
+                    <div style="color:#ffffff;">${reasonText}</div>
+                    <div class="sl-lvl-pts">[ ${rewardLabel} ]</div>
+                    <div class="sl-lvl-pts">[ +1 PUNTO DE ATRIBUTO LIBRE ]</div>
+                </div>
+                <div class="sl-levelup-dismiss-hint">TOCA PARA CONTINUAR</div>
+            </div>
+            <div class="sl-holo-rail bottom"><span class="rail-core"></span></div>
+        </div>
+    `;
+
+    const dismiss = () => {
+        if (!ov.isConnected) return;
+        ov.classList.add('is-closing');
+        setTimeout(() => { if (ov.isConnected) ov.remove(); }, 210);
+    };
+    ov.onclick = dismiss;
+    document.body.appendChild(ov);
+    setTimeout(dismiss, 3400);
 };
 
 window.switchScheduleModalTab = function(tabName, silent = false) {
@@ -1597,6 +1678,17 @@ function updateHUD() {
 
     document.body.classList.toggle('stealth-camouflage-active', isStealthOn);
     document.body.classList.toggle('tenacity-glitch-active', isTenacityOn);
+
+    if (isTenacityOn && !p._tenacityNotified) {
+        p._tenacityNotified = true;
+        if (typeof saveData === 'function') saveData();
+        if (typeof systemNotify === 'function') {
+            systemNotify("[ HABILIDAD PASIVA ACTIVADA: TENACIDAD ]", "danger");
+        }
+    } else if (!isTenacityOn && p._tenacityNotified && p.hp > maxHP * 0.30) {
+        p._tenacityNotified = false;
+        if (typeof saveData === 'function') saveData();
+    }
 
     let headerEl = document.querySelector('.header');
     if (headerEl) headerEl.classList.toggle('arc-sovereign-mode', isGildedOn);

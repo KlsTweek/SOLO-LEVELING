@@ -741,10 +741,13 @@ window.grantPlayerXP = function(amount = 0) {
         appliedAmount = Math.floor(amount * streakMult);
         p.xp = (p.xp || 0) + appliedAmount;
     }
+    let startLvl = p.level || 1;
+    let levelsGained = 0;
     let leveledUp = false;
     let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
     while (p.xp >= p.maxXp) {
         leveledUp = true;
+        levelsGained++;
         p.level++;
         p.xp -= p.maxXp;
         p.maxXp = (typeof getRequiredXpForLevel === "function")
@@ -771,9 +774,84 @@ window.grantPlayerXP = function(amount = 0) {
     }
     if (leveledUp) {
         if (typeof playSystemSound === "function") playSystemSound('level_chord');
+        if (typeof showLevelUpCinematic === "function") {
+            showLevelUpCinematic(startLvl, p.level, levelsGained * 3);
+        }
         if (typeof saveData === "function") saveData();
     }
     return appliedAmount;
+};
+
+window.checkHiddenQuestOverachievement = function(triggerSource = '') {
+    if (!p || p.penaltyActive) return false;
+    let currentDayStr = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+    if (p.hiddenQuestClaimedDay === currentDayStr) return false;
+
+    let todayList = (typeof getTodayMissions === "function") ? getTodayMissions() : [];
+    let completedArr = Array.isArray(p.completedToday) ? p.completedToday : [];
+    let rankCArr = (p.rankCTodayDay === currentDayStr && Array.isArray(p.rankCToday)) ? p.rankCToday : [];
+    let failedArr = (p.failedTodayDay === currentDayStr && Array.isArray(p.failedToday)) ? p.failedToday : [];
+
+    let allRankS = todayList.length > 0
+        && todayList.every(m => completedArr.includes(m.id))
+        && !!p.studyCompletedToday
+        && !todayList.some(m => rankCArr.includes(m.id))
+        && failedArr.length === 0;
+
+    if (!allRankS) return false;
+
+    let hasExtraEffort = (triggerSource === 'extra_focus' || triggerSource === 'extra_time_30' || triggerSource === 'dungeon_clear')
+        || (p._extraFocusDay === currentDayStr)
+        || (p._extraTime30Day === currentDayStr)
+        || (p._dungeonClearedDay === currentDayStr);
+
+    if (!hasExtraEffort) return false;
+
+    p.hiddenQuestClaimedDay = currentDayStr;
+    ensureStatPoints();
+    p.statPoints = Math.floor(p.statPoints || 0) + 1;
+
+    let giveBox = Math.random() < 0.5;
+    let boxObj = (typeof shopDB !== 'undefined') ? shopDB.find(x => x.id === 'p_box_s' || x.id === 'p_box_b') : null;
+    let rewardLabel = '';
+
+    if (giveBox && boxObj) {
+        if (!Array.isArray(p.inventory)) p.inventory = [];
+        p.inventory.push({ ...boxObj, type: 'box' });
+        rewardLabel = '+1 CAJA ALEATORIA BENDITA';
+    } else {
+        if (!p.dungeonKeys) p.dungeonKeys = { rankE: 0, rankD: 0, rankC: 0, rankB: 0, rankA: 0, rankS: 0, rankSSS: 0 };
+        let lvl = p.level || 1;
+        let kProp = 'rankE', kLbl = 'E';
+        if (lvl >= 80) { kProp = 'rankS'; kLbl = 'S'; }
+        else if (lvl >= 61) { kProp = 'rankA'; kLbl = 'A'; }
+        else if (lvl >= 40) { kProp = 'rankB'; kLbl = 'B'; }
+        else if (lvl >= 27) { kProp = 'rankC'; kLbl = 'C'; }
+        else if (lvl >= 15) { kProp = 'rankD'; kLbl = 'D'; }
+        p.dungeonKeys[kProp] = (p.dungeonKeys[kProp] || 0) + 1;
+        rewardLabel = `+1 LLAVE DE PORTAL RANGO ${kLbl}`;
+    }
+
+    const reasonMap = {
+        extra_focus: '2.ª sesión completada en la Cámara de Focus tras sellar el 100% Rango S.',
+        extra_time_30: 'Más de +30 min de esfuerzo adicional registrado tras sellar el 100% Rango S.',
+        dungeon_clear: 'Mazmorra del Sonar despejada tras completar el 100% de la Rutina en Rango S.'
+    };
+    let reasonText = reasonMap[triggerSource] || 'Superaste tus objetivos diarios en Rango S con esfuerzo adicional.';
+
+    if (typeof playSystemSound === "function") playSystemSound('level_chord');
+    if (typeof showHiddenQuestOverlay === "function") {
+        showHiddenQuestOverlay(rewardLabel, reasonText);
+    }
+    if (typeof systemNotify === "function") {
+        systemNotify(`[ MISIÓN OCULTA COMPLETADA: VOLUNTAD EXCEDIDA ] ${rewardLabel} y +1 Punto de Atributo Libre.`, "gold");
+    }
+    saveData();
+    if (typeof updateHUD === "function") updateHUD();
+    if (typeof renderInventory === "function") renderInventory();
+    if (typeof renderBosses === "function") renderBosses();
+    if (typeof renderStatusRadarProfile === "function") renderStatusRadarProfile();
+    return true;
 };
 
 function migrateToManhwaXpCurve() {
@@ -1973,6 +2051,16 @@ function evaluateNightCurfew(isClockJump = false) {
         }
     }
 
+    // Aviso limpio 30 minutos antes del toque de queda nocturno vigente (9:30 PM normal o 10:50 PM con Pase de Vigilia)
+    let activeCurfewMins = getEffectiveCurfewMins(bioDayStr);
+    if (!isSleepingNow(now) && continuousMins >= (activeCurfewMins - 30) && continuousMins < activeCurfewMins && p._curfewWarn30Day !== bioDayStr) {
+        p._curfewWarn30Day = bioDayStr;
+        saveData();
+        if (typeof systemNotify === "function") {
+            systemNotify("[ AVISO DEL SISTEMA ]: Quedan 30 minutos para el toque de queda nocturno. Prepara el Modo Hibernación.", "info");
+        }
+    }
+
     if (isNightVigilActiveNow(now) || (p.stealthModeUntil && nowMs < p.stealthModeUntil)) {
         _lastBleedStepMs = 0;
         window._nightBleedMpPerMin = 0;
@@ -1980,7 +2068,6 @@ function evaluateNightCurfew(isClockJump = false) {
     }
 
     // Desangrado nocturno 100% separado de misiones pendientes: solo castiga el DESVELO tras las 10:00 PM (o toque de queda vigente)
-    let activeCurfewMins = getEffectiveCurfewMins(bioDayStr);
 
     if (continuousMins < activeCurfewMins) {
         _lastBleedStepMs = 0;
@@ -4042,7 +4129,12 @@ function advancePhase() {
         if (btnReturn) btnReturn.remove();
 
         activeDungeon = null;
+        let _dClearDay = (typeof getBiologicalDayStr === "function") ? getBiologicalDayStr() : new Date().toDateString();
+        p._dungeonClearedDay = _dClearDay;
         saveData();
+        if (typeof checkHiddenQuestOverachievement === "function") {
+            checkHiddenQuestOverachievement('dungeon_clear');
+        }
         if (typeof updateHUD === "function") updateHUD();
         if (typeof renderBosses === "function") renderBosses();
     } else {

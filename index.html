@@ -215,14 +215,21 @@
         </div>
     </div>
 
-    <!-- NIVEL 2: ALERTA CRÍTICA DE FISURAS -->
+    <!-- NIVEL 2: ALERTA CRÍTICA DE MISIÓN DE EMERGENCIA -->
     <div class="modal" id="fissure-modal" style="display: none;">
-        <div class="modal-content fissure-content">
-            <h2 class="modal-title danger-title">⚠️ FISURA DETECTADA</h2>
-            <p id="fissure-desc" class="modal-desc" style="color: #fff; font-size: 1.05em;">Se ha detectado energía mágica en tu zona actual.</p>
+        <div class="modal-content fissure-content sl-emergency-modal-box">
+            <div class="sl-anime-box-header sl-emergency-header" style="margin-bottom:8px;">
+                <div class="sl-anime-excl-box"><div class="sl-anime-excl-circle">!</div></div>
+                <div class="sl-anime-title-box" id="fissure-modal-title">MISIÓN DE EMERGENCIA</div>
+            </div>
+            <div class="sl-emergency-tag" id="fissure-emergency-tag">[ AMENAZA INESPERADA DETECTADA ]</div>
+            <div class="sl-emergency-countdown" id="fissure-countdown">
+                TIEMPO LÍMITE: <span id="fissure-countdown-val">03:00</span>
+            </div>
+            <p id="fissure-desc" class="modal-desc" style="color: #ffffff; font-size: 0.98em;">Se ha detectado energía mágica en tu zona actual.</p>
             <div class="modal-btn-row" style="flex-direction: column; gap: 10px;">
-                <button class="btn btn-main" onclick="acceptFissure()">ENTRAR AL PORTAL</button>
-                <button class="btn btn-gold" onclick="postponeFissure()">Sellar (Posponer para después)</button>
+                <button class="btn btn-main" onclick="acceptFissure()">[ ACEPTAR MISIÓN DE EMERGENCIA ]</button>
+                <button class="btn btn-blue" onclick="postponeFissure()">Sellar (Posponer para después)</button>
                 <button class="btn btn-red" onclick="fleeFissure()">Huir cobardemente (-10 SP)</button>
             </div>
         </div>

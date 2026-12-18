@@ -2386,13 +2386,31 @@ function buildSonarTerminalHTML() {
         btnHtml = `<button class="btn btn-main" style="width:100%; padding:13px; font-size:0.95em;" onclick="startDungeon('${dung.id}')">ENTRAR AL PORTAL (${totalMins} MIN)</button>`;
     }
 
+    let playerLvl = (p && p.level) ? p.level : 1;
+    let dungMinLvl = dung.minLevel || 1;
+    let dDiffClass = 'boss-diff-orange';
+    let dThreatLbl = 'RIESGO';
+    let dThreatCls = 'threat-orange';
+    if (playerLvl >= dungMinLvl + 5) {
+        dDiffClass = 'boss-diff-white';
+        dThreatLbl = 'ESTABLE';
+        dThreatCls = 'threat-white';
+    } else if (dungMinLvl >= playerLvl + 5) {
+        dDiffClass = 'boss-diff-red';
+        dThreatLbl = 'LETAL';
+        dThreatCls = 'threat-red';
+    }
+
     return `
     <div class="sl-sonar-dossier ${dung.isRedGate ? 'red-dossier' : ''}">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(125,211,252,0.22); padding-bottom:6px; margin-bottom:8px;">
             <span style="font-family:'Share Tech Mono', monospace; font-size:0.72em; color:#7dd3fc;">${activeBlipObj.sector}</span>
             <span class="card-tag ${dung.rank}">RANGO ${dung.rank}</span>
         </div>
-        <div style="font-size:1.12em; font-weight:700; color:#ffffff; margin-bottom:4px; text-shadow:0 0 8px rgba(0,229,255,0.45);">${dung.title}</div>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:4px;">
+            <span class="${dDiffClass}" style="font-size:1.12em; font-weight:700;">${dung.title}</span>
+            <span class="sl-threat-badge ${dThreatCls}">${dThreatLbl}</span>
+        </div>
         <div style="font-size:0.78em; color:#cbd5e1;">${accessText} • Duración: <b>${totalMins} min</b></div>
         ${phasesHtml}
         ${statusNotes}
@@ -2472,12 +2490,29 @@ function renderBosses(hideBlipsForScan = false) {
                         <button class="btn btn-blue" style="flex:0.8; padding:7px !important;" onclick="startPersonalBoss(${i}, true)">RÁPIDA</button>
                        </div>`;
 
+                let bRank = String(b.rank || 'C').toUpperCase();
+                let bDiffClass = 'boss-diff-white';
+                let bThreatLbl = 'ESTABLE';
+                let bThreatCls = 'threat-white';
+                if (bRank === 'S' || bRank === 'SSS') {
+                    bDiffClass = 'boss-diff-red';
+                    bThreatLbl = 'LETAL';
+                    bThreatCls = 'threat-red';
+                } else if (bRank === 'B' || bRank === 'A') {
+                    bDiffClass = 'boss-diff-orange';
+                    bThreatLbl = 'RIESGO';
+                    bThreatCls = 'threat-orange';
+                }
+
                 let netG = Math.floor((b.gold || 40) * (typeof GOLD_NERF !== 'undefined' ? GOLD_NERF : 0.20) * bonusMult);
                 personalCont.innerHTML += `
                 <div class="card rank-${b.rank}" style="flex-direction:column; align-items:stretch; padding:10px 12px !important; margin-bottom:8px;">
                     <div style="margin-bottom:8px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <span style="font-weight:700; color:#fff; font-size:0.96em;">${b.title}</span>
+                            <span style="display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;">
+                                <span class="${bDiffClass}" style="font-weight:700; font-size:0.96em;">${b.title}</span>
+                                <span class="sl-threat-badge ${bThreatCls}">${bThreatLbl}</span>
+                            </span>
                             <span class="card-tag ${b.rank}">RANGO ${b.rank}</span>
                         </div>
                         ${timerHtml}

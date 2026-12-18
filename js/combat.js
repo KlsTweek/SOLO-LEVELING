@@ -701,9 +701,12 @@ function triggerIgrisInstantSeal() {
    6. PROCESAMIENTO DE RECOMPENSAS (RANGO S, RANGO C MÍNIMO VIABLE Y FALLO HONESTO)
    ========================================================================== */
 function checkLevelUpAfterSeal(maxHP, currentDayStr) {
+    let startLvl = p.level || 1;
+    let levelsGained = 0;
     let leveledUp = false;
     while (p.xp >= p.maxXp) {
         leveledUp = true;
+        levelsGained++;
         p.level++;
         p.xp -= p.maxXp;
         p.maxXp = (typeof getRequiredXpForLevel === "function")
@@ -721,8 +724,11 @@ function checkLevelUpAfterSeal(maxHP, currentDayStr) {
         }
         systemNotify(`¡ASCENSIÓN AL NIVEL ${p.level}! Vitalidad y Maná al 100% (+2 CM, +3 Puntos de Atributo).`, "gold");
     }
-    if (leveledUp && typeof playSystemSound === "function") {
-        playSystemSound('level_chord');
+    if (leveledUp) {
+        if (typeof playSystemSound === "function") playSystemSound('level_chord');
+        if (typeof showLevelUpCinematic === "function") {
+            showLevelUpCinematic(startLvl, p.level, levelsGained * 3);
+        }
     }
 }
 
@@ -1244,7 +1250,11 @@ function executeSealSuccess(forcedCrit = false) {
         }
 
     } else if (pendingReward.type === 'study') {
+        let wasAlreadyDoneStudy = !!p.studyCompletedToday;
         p.studyCompletedToday = true;
+        if (wasAlreadyDoneStudy) {
+            p._extraFocusDay = currentDayStr;
+        }
         p.missionTimestampsToday['study_focus'] = now;
         if (!p.intBlockedUntil || now > p.intBlockedUntil) {
             let intGain = (pendingReward.mins === 25 ? 0.10 : 0.03);
@@ -1268,6 +1278,18 @@ function executeSealSuccess(forcedCrit = false) {
         }
     }
 
+    let _hiddenSource = '';
+    if (pendingReward.type === 'study' && p._extraFocusDay === currentDayStr) {
+        _hiddenSource = 'extra_focus';
+    } else if (pendingReward.type === 'routine') {
+        let _reqM = pendingReward.reqMins || pendingReward.mins || 0;
+        let _elapM = pendingReward.elapsedMins || pendingReward.realMins || 0;
+        if (_reqM > 0 && _elapM >= (_reqM + 30)) {
+            p._extraTime30Day = currentDayStr;
+            _hiddenSource = 'extra_time_30';
+        }
+    }
+
     if (typeof grantPlayerXP === "function") grantPlayerXP(finalXP);
     else {
         p.xp += finalXP;
@@ -1276,6 +1298,9 @@ function executeSealSuccess(forcedCrit = false) {
 
     pendingReward = null;
     ensureShadowStructure();
+    if (typeof checkHiddenQuestOverachievement === "function") {
+        checkHiddenQuestOverachievement(_hiddenSource);
+    }
     if (typeof updateHUD === "function") updateHUD();
     if (typeof renderRoutine === "function") renderRoutine();
     if (typeof renderBosses === "function") renderBosses();
@@ -1648,11 +1673,11 @@ function renderShadowSanctuary() {
                             <div class="sl-cmd-portrait-figure static-shadow-pose">
                                 ${getCommanderSVG('min_unknown', 'idle')}
                             </div>
-                            <div class="sl-cmd-portrait-name">??? <span style="color:#64748b; font-size:0.82em;">SELLADO</span></div>
+                            <div class="sl-cmd-portrait-name">??? <span class="sl-censored-glitch">[ █████ ]</span></div>
                         </div>
                         <div class="sl-cmd-face-back">
                             <div class="sl-cmd-back-head">
-                                <span style="font-size:0.74em; font-weight:700; color:#cbd5e1;">PRESENCIA OCULTA</span>
+                                <span style="font-size:0.74em; font-weight:700; color:#cbd5e1;">PRESENCIA <span class="sl-censored-glitch">[ █████ ]</span></span>
                                 <span style="font-family:'Share Tech Mono', monospace; font-size:0.6em; color:#7dd3fc;">${meta.reqText}</span>
                             </div>
                             <div class="sl-cmd-back-scroll" style="color:#94a3b8; font-size:0.74em;">

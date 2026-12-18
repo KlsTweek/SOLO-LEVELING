@@ -5920,4 +5920,270 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     }
 }
 
+/* ==========================================================================
+   IMMERSIVE ANIME UPDATE (LEVEL-UP, HIDDEN QUEST, EMERGENCIA, PELIGRO, CENSURA)
+   ========================================================================== */
+
+/* 1. Micro-cinemática de Subida de Nivel + Recuperación de Estado */
+.sl-levelup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 15500;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: rgba(2, 6, 17, 0.72);
+    cursor: pointer;
+    animation: slLvlFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: opacity;
+}
+
+.sl-levelup-overlay.is-closing {
+    animation: slLvlFadeOut 0.22s ease-out forwards;
+}
+
+@keyframes slLvlFadeIn {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+@keyframes slLvlFadeOut {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+.sl-levelup-card {
+    width: 100%;
+    max-width: 390px;
+    position: relative;
+    background: rgba(2, 6, 17, 0.96);
+    border: 1.5px solid #00e5ff;
+    box-shadow: 0 0 32px rgba(0, 229, 255, 0.45), inset 0 0 24px rgba(125, 211, 252, 0.16);
+    padding: 18px 16px;
+    text-align: center;
+    overflow: hidden;
+    animation: slHoloWindowEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: clip-path, transform, opacity;
+}
+
+.sl-levelup-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 46%,
+        rgba(0, 229, 255, 0.65) 49%,
+        #ffffff 50%,
+        rgba(0, 229, 255, 0.65) 51%,
+        transparent 54%,
+        transparent 100%
+    );
+    animation: slHoloScanSweep 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.sl-levelup-tag {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.88em;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    color: #00e5ff;
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.8);
+    margin-bottom: 10px;
+}
+
+.sl-levelup-jump {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.65em;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #ffffff;
+    text-shadow: 0 0 16px rgba(0, 229, 255, 0.9);
+    margin: 6px 0 12px 0;
+}
+
+.sl-levelup-jump .sl-lvl-arrow {
+    color: #00e5ff;
+    margin: 0 8px;
+}
+
+.sl-levelup-meta-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78em;
+    letter-spacing: 1px;
+    color: #7dd3fc;
+}
+
+.sl-levelup-meta-row .sl-lvl-pts {
+    color: #ffffff;
+    font-weight: 700;
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.65);
+}
+
+.sl-levelup-dismiss-hint {
+    margin-top: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.64em;
+    letter-spacing: 1px;
+    color: rgba(125, 211, 252, 0.65);
+}
+
+/* 2. Misión Oculta (Irrupción Voluntad Excedida) */
+.sl-hidden-quest-card {
+    border-color: #a855f7 !important;
+    box-shadow: 0 0 34px rgba(168, 85, 247, 0.45), inset 0 0 24px rgba(0, 229, 255, 0.16) !important;
+}
+
+/* 3. Misión de Emergencia (Rework dramático de #fissure-modal) */
+.modal-content.sl-emergency-modal-box {
+    border: 1.8px solid #ff2a55 !important;
+    background:
+        radial-gradient(circle at 50% 18%, rgba(255, 42, 85, 0.22) 0%, rgba(2, 6, 17, 0.97) 75%) !important;
+    box-shadow: 0 0 34px rgba(255, 42, 85, 0.48), inset 0 0 26px rgba(255, 42, 85, 0.18) !important;
+    animation: slEmergencyPulse 1.6s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+
+@keyframes slEmergencyPulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.008);
+        opacity: 0.97;
+    }
+}
+
+.sl-emergency-header .sl-anime-excl-box {
+    border-color: #ff2a55 !important;
+    box-shadow: 0 0 12px rgba(255, 42, 85, 0.65) !important;
+}
+
+.sl-emergency-header .sl-anime-excl-circle {
+    border-color: #ff2a55 !important;
+    color: #ff2a55 !important;
+}
+
+.sl-emergency-header .sl-anime-title-box {
+    border-color: #ff2a55 !important;
+    color: #ffffff !important;
+    text-shadow: 0 0 10px rgba(255, 42, 85, 0.85) !important;
+}
+
+.sl-emergency-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em;
+    letter-spacing: 1.3px;
+    color: #ff2a55;
+    text-align: center;
+    margin-bottom: 10px;
+    text-shadow: 0 0 10px rgba(255, 42, 85, 0.75);
+}
+
+.sl-emergency-countdown {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 12px;
+    background: rgba(255, 42, 85, 0.12);
+    border: 1px solid rgba(255, 42, 85, 0.65);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.84em;
+    letter-spacing: 1.2px;
+    color: #ffffff;
+}
+
+.sl-emergency-countdown span {
+    color: #ff2a55;
+    font-weight: 700;
+    font-size: 1.15em;
+    text-shadow: 0 0 10px rgba(255, 42, 85, 0.85);
+}
+
+/* 4. Badges de Peligro Canon (ESTABLE / RIESGO / LETAL) */
+.sl-threat-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 2px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62em;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    vertical-align: middle;
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.sl-threat-badge.threat-white {
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.sl-threat-badge.threat-orange {
+    color: #fb923c;
+    border: 1px solid rgba(251, 146, 60, 0.7);
+    background: rgba(251, 146, 60, 0.14);
+}
+
+.sl-threat-badge.threat-red {
+    color: #ff2a55;
+    border: 1px solid rgba(255, 42, 85, 0.8);
+    background: rgba(255, 42, 85, 0.16);
+    text-shadow: 0 0 8px rgba(255, 42, 85, 0.65);
+}
+
+/* 5. Interferencia silenciosa [ █████ ] en teasers y Cajas Negras clasificadas */
+@keyframes slSilentCensorFlicker {
+    0%, 86%, 100% {
+        opacity: 0.92;
+        transform: translateX(0);
+    }
+    88% {
+        opacity: 0.45;
+        transform: translateX(-1.5px);
+    }
+    91% {
+        opacity: 1;
+        transform: translateX(1.5px);
+    }
+    94% {
+        opacity: 0.65;
+        transform: translateX(-1px);
+    }
+}
+
+.sl-censored-glitch {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    color: #7dd3fc;
+    letter-spacing: 0.8px;
+    text-shadow: 0 0 6px rgba(0, 229, 255, 0.45);
+    animation: slSilentCensorFlicker 3.4s steps(2, end) infinite;
+    will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sl-levelup-overlay,
+    .sl-levelup-card,
+    .sl-levelup-card::after,
+    .modal-content.sl-emergency-modal-box,
+    .sl-censored-glitch {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+
 
