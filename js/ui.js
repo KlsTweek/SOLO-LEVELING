@@ -1202,15 +1202,27 @@ function renderHpElementsNow(val, maxHP) {
     }
 }
 
+function _syncGhostPair(primaryEl, raidEl, pct, mode) {
+    if (!window.SLFX || typeof window.SLFX.bindGhostBar !== 'function') return;
+    if (primaryEl) window.SLFX.bindGhostBar(primaryEl, pct, mode);
+    if (raidEl) window.SLFX.bindGhostBar(raidEl, pct, mode);
+}
+
 function animateHPDisplayTo(targetHP, maxHP) {
+    let safeMax = Math.max(1, maxHP);
+    let targetPct = Math.max(0, Math.min(100, (targetHP / safeMax) * 100));
+    let dom = _getHpDomElements();
+
     if (document.hidden) {
         _rollingHpValue = targetHP;
         renderHpElementsNow(targetHP, maxHP);
+        _syncGhostPair(dom.hpBarEl, dom.rHpBarEl, targetPct, 'hp');
         return;
     }
     if (_rollingHpValue === null) {
         _rollingHpValue = targetHP;
         renderHpElementsNow(targetHP, maxHP);
+        _syncGhostPair(dom.hpBarEl, dom.rHpBarEl, targetPct, 'hp');
         return;
     }
 
@@ -1218,8 +1230,11 @@ function animateHPDisplayTo(targetHP, maxHP) {
     if (Math.abs(diff) < 0.005) {
         _rollingHpValue = targetHP;
         renderHpElementsNow(targetHP, maxHP);
+        _syncGhostPair(dom.hpBarEl, dom.rHpBarEl, targetPct, 'hp');
         return;
     }
+
+    _syncGhostPair(dom.hpBarEl, dom.rHpBarEl, targetPct, 'hp');
 
     if (_rollingHpRaf) cancelAnimationFrame(_rollingHpRaf);
 
@@ -1248,14 +1263,20 @@ function animateHPDisplayTo(targetHP, maxHP) {
 window.animateHPDisplayTo = animateHPDisplayTo;
 
 function animateMPDisplayTo(targetMP, maxMP) {
+    let safeMax = Math.max(1, maxMP);
+    let targetPct = Math.max(0, Math.min(100, (targetMP / safeMax) * 100));
+    let dom = _getMpDomElements();
+
     if (document.hidden) {
         _rollingMpValue = targetMP;
         renderMpElementsNow(targetMP, maxMP);
+        _syncGhostPair(dom.mpBarEl, dom.rMpBarEl, targetPct, 'mp');
         return;
     }
     if (_rollingMpValue === null) {
         _rollingMpValue = targetMP;
         renderMpElementsNow(targetMP, maxMP);
+        _syncGhostPair(dom.mpBarEl, dom.rMpBarEl, targetPct, 'mp');
         return;
     }
 
@@ -1263,8 +1284,11 @@ function animateMPDisplayTo(targetMP, maxMP) {
     if (Math.abs(diff) < 0.01) {
         _rollingMpValue = targetMP;
         renderMpElementsNow(targetMP, maxMP);
+        _syncGhostPair(dom.mpBarEl, dom.rMpBarEl, targetPct, 'mp');
         return;
     }
+
+    _syncGhostPair(dom.mpBarEl, dom.rMpBarEl, targetPct, 'mp');
 
     if (_rollingMpRaf) cancelAnimationFrame(_rollingMpRaf);
 
@@ -2187,7 +2211,11 @@ function updateHUD() {
             _restartClassAnim(xpBar, 'sl-xp-shimmer', 480);
         }
         window._lastHudXpSig = curXpSig;
-        xpBar.style.width = `${Math.min(100, (p.xp / p.maxXp) * 100)}%`;
+        let xpPct = (p.maxXp > 0) ? Math.max(0, Math.min(100, (p.xp / p.maxXp) * 100)) : 0;
+        xpBar.style.width = `${xpPct}%`;
+        if (window.SLFX && typeof window.SLFX.bindGhostBar === 'function') {
+            window.SLFX.bindGhostBar(xpBar, xpPct, 'xp');
+        }
         xpBar.classList.toggle('arc-st-01', isPrismOrVoid);
         xpBar.style.background = '';
         xpBar.style.boxShadow = '';

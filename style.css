@@ -6976,11 +6976,114 @@ body.penalty-active #receptacle-guide-console {
     .sl-goal-frame-outer.sl-boot-mission-in .sl-mech-rail,
     .sl-goal-frame-outer.sl-boot-mission-in .sl-goal-window,
     .sl-goal-frame-outer.sl-boot-mission-in .sl-goal-row-item,
-    .sl-guide-console {
+    .sl-guide-console,
+    .sl-fx-shard,
+    .sl-fx-pulse-ring,
+    .sl-ghost-layer,
+    .sl-ghost-trail,
+    .sl-ghost-lead {
         animation: none !important;
         transition: none !important;
     }
+    .sl-fx-layer,
+    .sl-ghost-layer {
+        display: none !important;
+    }
 }
+
+/* ==========================================================================
+   MOTOR CENTRALIZADO DE ANIMACIONES GPU — FASE 1 (SLFX)
+   Solo propiedades GPU (transform, opacity, clip-path) + paleta anime
+   ========================================================================== */
+.sl-fx-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 14800;
+    overflow: hidden;
+    contain: layout style size;
+}
+
+.sl-fx-shard {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    transform: translate3d(-9999px, -9999px, 0);
+    will-change: transform, opacity;
+}
+
+.sl-fx-pulse-ring {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1.8px solid #00e5ff;
+    background: transparent;
+    transform: translate3d(-9999px, -9999px, 0);
+    will-change: transform, opacity;
+}
+
+.sl-fx-pulse-ring.is-bar {
+    border-radius: 999px;
+}
+
+.sl-ghost-track {
+    position: relative;
+}
+
+.sl-ghost-fill {
+    position: relative;
+    z-index: 2;
+}
+
+.sl-capsule-shield {
+    z-index: 3;
+}
+
+.sl-ghost-layer {
+    position: absolute;
+    pointer-events: none;
+    transform-origin: left center;
+    opacity: 0;
+    will-change: transform, opacity;
+}
+
+.sl-ghost-trail,
+.sl-ghost-lead {
+    z-index: 1;
+}
+
+.sl-ghost-in-capsule {
+    left: 3px;
+    right: 3px;
+    top: 50%;
+    height: 2.2px;
+    border-radius: 999px;
+}
+
+.sl-ghost-in-boss {
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    right: 2px;
+    border-radius: 1px;
+}
+
+.sl-ghost-in-bar {
+    inset: 0;
+}
+
+.sl-ghost-trail {
+    background: rgba(125, 211, 252, 0.5);
+}
+
+.sl-ghost-lead {
+    background: rgba(255, 255, 255, 0.85);
+}
+
 
 
 

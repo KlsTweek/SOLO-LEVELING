@@ -1732,7 +1732,13 @@ function animateHPFastDrop(targetHP, maxHealth, onZeroCallback) {
         p.hp = Math.max(0, p.hp - dropStep);
         count++;
 
-        if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, (p.hp / maxHealth) * 100))}%`;
+        if (hpBar) {
+            let hpPct = Math.max(0, Math.min(100, (p.hp / maxHealth) * 100));
+            hpBar.style.width = `${hpPct}%`;
+            if (window.SLFX && typeof window.SLFX.bindGhostBar === 'function') {
+                window.SLFX.bindGhostBar(hpBar, hpPct, 'hp');
+            }
+        }
         let hpText = document.getElementById('hp-text');
         if (hpText) hpText.innerText = `${p.hp.toFixed(1)}/${maxHealth}`;
         if (typeof activeDungeon !== 'undefined' && activeDungeon && typeof syncRaidVitalsUI === "function") {
@@ -3522,11 +3528,21 @@ function syncRaidVitalsUI() {
     let mpPct = Math.max(0, Math.min(100, (curMP / maxMP) * 100));
 
     let raidHpBar = document.getElementById('raid-hp-bar');
-    if (raidHpBar) raidHpBar.style.width = `${hpPct}%`;
+    if (raidHpBar) {
+        raidHpBar.style.width = `${hpPct}%`;
+        if (window.SLFX && typeof window.SLFX.bindGhostBar === 'function') {
+            window.SLFX.bindGhostBar(raidHpBar, hpPct, 'hp');
+        }
+    }
     let raidSpBar = document.getElementById('raid-sp-bar');
     if (raidSpBar) raidSpBar.style.width = `${spPct}%`;
     let raidMpBar = document.getElementById('raid-mp-bar');
-    if (raidMpBar) raidMpBar.style.width = `${mpPct}%`;
+    if (raidMpBar) {
+        raidMpBar.style.width = `${mpPct}%`;
+        if (window.SLFX && typeof window.SLFX.bindGhostBar === 'function') {
+            window.SLFX.bindGhostBar(raidMpBar, mpPct, 'mp');
+        }
+    }
 
     p.arcticShield = Math.min(800, Math.max(0, Math.floor(p.arcticShield || 0)));
     let rShieldBar = document.getElementById('raid-shield-bar');
@@ -3907,7 +3923,13 @@ function updateClashUI() {
     }
     safeSetText('clash-boss-hp-text', `HP: ${Math.max(0, Math.floor(clashBossHP))} / ${clashBossMaxHP}`);
     let bar = document.getElementById('clash-boss-bar');
-    if (bar) bar.style.width = `${Math.max(0, (clashBossHP / clashBossMaxHP) * 100)}%`;
+    if (bar) {
+        let bossPct = (clashBossMaxHP > 0) ? Math.max(0, Math.min(100, (clashBossHP / clashBossMaxHP) * 100)) : 0;
+        bar.style.width = `${bossPct}%`;
+        if (window.SLFX && typeof window.SLFX.bindGhostBar === 'function') {
+            window.SLFX.bindGhostBar(bar, bossPct, 'boss');
+        }
+    }
 
     let grid = document.querySelector('.clash-skills-grid');
     if (grid && !document.getElementById('btn-clash-parry')) {
