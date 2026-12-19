@@ -532,116 +532,130 @@
         </div>
     </div>
 
-    <!-- MODAL 1: EVALUACIÓN DE MISIÓN DE 1 TOQUE (SISTEMA HONESTO Y SOSTENIBLE) -->
-    <div class="modal" id="confirm-modal">
+    <!-- MODAL 1: EVALUACIÓN DE MISIÓN (SISTEMA HONESTO Y OJO DE KANDIARU REACTIVO) -->
+    <div class="modal sl-eval-backdrop" id="confirm-modal">
         <div class="modal-content sl-eval-modal-box">
-            <div class="sl-anime-box-header" style="margin-bottom:12px;">
+            <div class="sl-anime-box-header sl-eval-header">
                 <div class="sl-anime-excl-box"><div class="sl-anime-excl-circle">!</div></div>
                 <div class="sl-anime-title-box" id="eval-modal-header-title">EVALUACIÓN DE MISIÓN</div>
             </div>
 
-            <!-- RESUMEN DE DIRECTIVA Y RECOMPENSAS -->
-            <div class="sl-eval-mission-box">
-                <div class="sl-eval-type-tag" id="eval-mission-type-tag">[ DIRECTIVA DEL SISTEMA ]</div>
+            <!-- ARRIBA: NOMBRE + 1 FILA COMPACTA DE RECOMPENSAS + ETIQUETA MÍNIMA CRÍTICO -->
+            <div class="sl-eval-summary">
                 <div class="sl-eval-mission-title" id="eval-mission-name">Misión</div>
                 <div class="sl-eval-rewards-row" id="eval-mission-rewards"></div>
                 <div class="sl-eval-crit-hint" id="eval-crit-hint" style="display:none;"></div>
             </div>
 
-            <!-- MODO A: TIEMPO CUMPLIDO / TELEMETRÍA / FOCUS / JEFE / EVENTO (1 TOQUE) -->
-            <div id="eval-mode-instant">
-                <div class="sl-eval-ready-banner" id="eval-ready-banner">[ OBJETIVO VERIFICADO // LISTO PARA SELLAR ]</div>
-                <button class="btn btn-main sl-eval-btn-s" id="btn-eval-instant-s" onclick="confirmMissionEvaluation('S')">
-                    <span>[ RANGO S — 100% COMPLETO ]</span>
-                </button>
-                <div class="sl-eval-instant-honest-row" id="eval-instant-honest-row" style="display:none;">
-                    <button class="btn btn-blue sl-eval-compact-btn" onclick="confirmMissionEvaluation('C')">
-                        [ RANGO C — MÍNIMO VIABLE ]
-                    </button>
-                    <button class="btn btn-red sl-eval-compact-btn" onclick="confirmMissionEvaluation('FAIL')">
-                        [ FALLÉ HOY ]
-                    </button>
-                </div>
-            </div>
+            <!-- CENTRO: OJO DE KANDIARU FLOTANDO EN ESPACIO VACÍO (REACTIVO AL CONTEXTO) -->
+            <div class="sl-kandiaru-stage" id="sl-kandiaru-stage">
+                <div class="sl-kandiaru-eye-wrap" id="sl-kandiaru-eye-wrap" data-eye-mood="neutral" aria-hidden="true">
+                    <div class="sl-kandiaru-aura"></div>
+                    <svg class="sl-kandiaru-eye-svg" id="sl-kandiaru-eye-svg" viewBox="0 0 180 90" width="164" height="82" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <clipPath id="sl-kandiaru-eye-clip">
+                                <path d="M18 45 Q90 8 162 45 Q90 82 18 45 Z"/>
+                            </clipPath>
+                            <radialGradient id="sl-kandiaru-iris-grad" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+                                <stop offset="38%" stop-color="#00e5ff" stop-opacity="0.34"/>
+                                <stop offset="100%" stop-color="#020611" stop-opacity="0"/>
+                            </radialGradient>
+                        </defs>
 
-            <!-- MODO B: OJO DE KANDIARU (SIN CRONÓMETRO O ANTES DE TIEMPO, 0 CASTIGO POR ABRIR) -->
-            <div id="eval-mode-kandiaru" style="display:none;">
-                <div class="sl-kandiaru-prompt">
-                    <div class="sl-kandiaru-eye-wrap" aria-hidden="true">
-                        <svg class="sl-kandiaru-eye-svg" viewBox="0 0 120 60" width="96" height="48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <!-- Retícula de fondo minimalista -->
-                            <line x1="6" y1="30" x2="18" y2="30" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.45"/>
-                            <line x1="102" y1="30" x2="114" y2="30" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.45"/>
-                            <line x1="60" y1="5" x2="60" y2="11" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.4"/>
-                            <line x1="60" y1="49" x2="60" y2="55" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.4"/>
+                        <!-- Marcas geométricas finas flotantes -->
+                        <g class="sl-eye-reticle">
+                            <line x1="2" y1="45" x2="12" y2="45" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.55"/>
+                            <line x1="168" y1="45" x2="178" y2="45" stroke="#7dd3fc" stroke-width="0.9" stroke-opacity="0.55"/>
+                            <line x1="90" y1="3" x2="90" y2="10" stroke="#7dd3fc" stroke-width="0.8" stroke-opacity="0.4"/>
+                            <line x1="90" y1="80" x2="90" y2="87" stroke="#7dd3fc" stroke-width="0.8" stroke-opacity="0.4"/>
+                            <circle cx="14" cy="45" r="1.2" fill="#00e5ff" fill-opacity="0.7"/>
+                            <circle cx="166" cy="45" r="1.2" fill="#00e5ff" fill-opacity="0.7"/>
+                        </g>
 
-                            <!-- Grupo de apertura inicial + parpadeo esporádico -->
-                            <g class="sl-kandiaru-eye-open">
-                                <g class="sl-kandiaru-eyelid">
-                                    <!-- Contorno del ojo del Arquitecto -->
-                                    <path d="M14 30 Q60 4 106 30 Q60 56 14 30 Z" fill="#020611" stroke="#7dd3fc" stroke-width="1.4"/>
-                                    <path d="M22 30 Q60 11 98 30 Q60 49 22 30 Z" stroke="#00e5ff" stroke-width="0.9" stroke-opacity="0.65"/>
+                        <!-- Grupo de apertura, parpadeo orgánico y entrecierre analítico -->
+                        <g class="sl-eye-aperture" id="sl-eye-aperture">
+                            <g class="sl-eye-blink" id="sl-eye-blink">
+                                <g class="sl-eye-mood-lid">
+                                    <!-- Interior del ojo recortado por la curva real de los párpados -->
+                                    <g clip-path="url(#sl-kandiaru-eye-clip)">
+                                        <path d="M18 45 Q90 8 162 45 Q90 82 18 45 Z" fill="#020611" fill-opacity="0.92"/>
+                                        <path d="M27 45 Q90 15 153 45 Q90 75 27 45 Z" stroke="#00e5ff" stroke-width="0.75" stroke-opacity="0.45"/>
 
-                                    <!-- Iris y pupila con micro-escaneo -->
-                                    <g class="sl-kandiaru-pupil">
-                                        <circle cx="60" cy="30" r="13.5" stroke="#00e5ff" stroke-width="1.4"/>
-                                        <circle cx="60" cy="30" r="9.5" stroke="#7dd3fc" stroke-width="0.8" stroke-dasharray="3 2.5" stroke-opacity="0.85"/>
-                                        <polygon points="60,20.5 64.5,30 60,39.5 55.5,30" fill="#00e5ff" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.15"/>
-                                        <circle cx="60" cy="30" r="2.6" fill="#ffffff"/>
-                                        <line x1="47" y1="30" x2="50.5" y2="30" stroke="#7dd3fc" stroke-width="0.9"/>
-                                        <line x1="69.5" y1="30" x2="73" y2="30" stroke="#7dd3fc" stroke-width="0.9"/>
+                                        <!-- Grupo de mirada (seguimiento suave de puntero/botones) -->
+                                        <g class="sl-eye-gaze" id="sl-eye-gaze">
+                                            <!-- Halo de iris -->
+                                            <circle class="sl-eye-iris-glow" cx="90" cy="45" r="24" fill="url(#sl-kandiaru-iris-grad)"/>
+
+                                            <!-- Anillos concéntricos girando en sentidos opuestos -->
+                                            <g class="sl-eye-ring sl-eye-ring-outer">
+                                                <circle cx="90" cy="45" r="22.5" stroke="#7dd3fc" stroke-width="0.95" stroke-dasharray="10 5 2 5" stroke-opacity="0.85"/>
+                                                <line x1="90" y1="20.5" x2="90" y2="24" stroke="#ffffff" stroke-width="1"/>
+                                                <line x1="90" y1="66" x2="90" y2="69.5" stroke="#ffffff" stroke-width="1"/>
+                                            </g>
+                                            <g class="sl-eye-ring sl-eye-ring-inner">
+                                                <circle cx="90" cy="45" r="15.5" stroke="#00e5ff" stroke-width="1.05" stroke-dasharray="6 4" stroke-opacity="0.9"/>
+                                                <line x1="72.5" y1="45" x2="76" y2="45" stroke="#7dd3fc" stroke-width="0.95"/>
+                                                <line x1="104" y1="45" x2="107.5" y2="45" stroke="#7dd3fc" stroke-width="0.95"/>
+                                            </g>
+
+                                            <!-- Iris + pupila adaptable (normal / amplio / rendija roja) -->
+                                            <g class="sl-eye-pupil-wrap">
+                                                <circle class="sl-eye-iris-rim" cx="90" cy="45" r="10.5" stroke="#ffffff" stroke-width="1.05" stroke-opacity="0.9"/>
+                                                <polygon class="sl-eye-pupil-shape" points="90,34.5 95.8,45 90,55.5 84.2,45" fill="#020611" stroke="#00e5ff" stroke-width="1.35"/>
+                                                <circle class="sl-eye-pupil-core" cx="90" cy="45" r="2.7" fill="#ffffff"/>
+                                                <circle class="sl-eye-glint" cx="93.2" cy="41.4" r="1.25" fill="#ffffff" fill-opacity="0.95"/>
+                                            </g>
+                                        </g>
                                     </g>
+
+                                    <!-- Párpados curvos reales (superior e inferior) -->
+                                    <path class="sl-eye-lid-upper" d="M18 45 Q90 8 162 45" stroke="#ffffff" stroke-width="1.45" stroke-linecap="round"/>
+                                    <path class="sl-eye-lid-lower" d="M18 45 Q90 82 162 45" stroke="#7dd3fc" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.88"/>
                                 </g>
                             </g>
-
-                            <!-- Guías horizontales holográficas -->
-                            <path d="M14 30 Q60 29.2 106 30" stroke="#00e5ff" stroke-width="0.7" stroke-opacity="0.3"/>
-                        </svg>
-                    </div>
-                    <div class="sl-kandiaru-question">[ OJO DE KANDIARU ]: ¿Completaste esta directiva con honestidad?</div>
-                    <div class="sl-kandiaru-sub" id="eval-kandiaru-sub">Cronómetro no completado — Evalúa tu desempeño real hoy:</div>
+                        </g>
+                    </svg>
                 </div>
+                <div class="sl-kandiaru-sub" id="eval-kandiaru-sub"></div>
+            </div>
 
-                <div class="sl-eval-options-stack">
-                    <button class="btn btn-main sl-eval-btn-s" onclick="confirmMissionEvaluation('S')">
-                        <span>[ RANGO S — SÍ, 100% COMPLETO ]</span>
-                        <small class="sl-eval-btn-meta" id="eval-meta-s">Recompensa completa</small>
-                    </button>
-
-                    <button class="btn btn-blue sl-eval-btn-c" onclick="confirmMissionEvaluation('C')">
-                        <span>[ RANGO C — MÍNIMO VIABLE ]</span>
-                        <small class="sl-eval-btn-meta" id="eval-meta-c">40% XP • 0 Oro • +15 MP • 0 Daño • Protege Racha</small>
-                    </button>
-
-                    <button class="btn btn-red sl-eval-btn-fail" onclick="confirmMissionEvaluation('FAIL')">
-                        <span>[ FALLÉ HOY ]</span>
-                        <small class="sl-eval-btn-meta" id="eval-meta-fail">0 XP • 0 Oro • -8 HP leves</small>
-                    </button>
-                </div>
-
-                <button class="btn btn-blue" id="btn-eval-start-timer" style="display:none; width:100%; margin-top:8px; padding:8px !important; font-size:0.72em !important;" onclick="startTimerFromEvalModal()">
-                    [ INICIAR CRONÓMETRO EN SU LUGAR ]
+            <!-- ACCIONES CONCISAS -->
+            <div class="sl-eval-actions">
+                <button class="btn btn-main sl-eval-btn-s" id="btn-eval-rank-s" data-eye-target="s" onclick="confirmMissionEvaluation('S', this)">
+                    <span class="sl-eval-btn-title">[ RANGO S · 100% ]</span>
+                    <small class="sl-eval-btn-meta" id="eval-meta-s">Completo</small>
                 </button>
+
+                <div class="sl-eval-secondary-row" id="eval-secondary-row">
+                    <button class="btn btn-blue sl-eval-btn-c" id="btn-eval-rank-c" data-eye-target="c" onclick="confirmMissionEvaluation('C', this)">
+                        <span class="sl-eval-btn-title">[ RANGO C · MÍNIMO ]</span>
+                        <small class="sl-eval-btn-meta" id="eval-meta-c">40% XP · 0 G · Racha ok</small>
+                    </button>
+
+                    <button class="btn btn-red sl-eval-btn-fail" id="btn-eval-rank-fail" data-eye-target="fail" onclick="confirmMissionEvaluation('FAIL', this)">
+                        <span class="sl-eval-btn-title">[ FALLÉ HOY ]</span>
+                        <small class="sl-eval-btn-meta" id="eval-meta-fail">-8 HP</small>
+                    </button>
+                </div>
             </div>
 
             <!-- HABILIDAD ACTIVA OPCIONAL DE IGRIS: CRÍTICO GARANTIZADO -->
-            <button class="btn btn-purple" id="btn-igris-slash" style="width:100%; margin-top:8px; display:none; padding:9px !important; font-size:0.74em !important;" onclick="triggerIgrisInstantSeal()">
-                ⚔️ ORDENAR A IGRIS: SELLO CRÍTICO PERFECTO
+            <button class="btn btn-purple sl-eval-igris-btn" id="btn-igris-slash" data-eye-target="s" style="display:none;" onclick="triggerIgrisInstantSeal()">
+                ⚔️ IGRIS · CRÍTICO GARANTIZADO
             </button>
 
-            <!-- NOTA 100% OPCIONAL EN BITÁCORA -->
-            <div class="sl-bitacora-opt-section">
-                <button type="button" class="sl-bitacora-opt-toggle" id="btn-toggle-bitacora" onclick="toggleOptionalBitacora()">
-                    + Añadir nota a Bitácora
-                </button>
-                <div id="sl-optional-bitacora-wrap" style="display:none; margin-top:8px;">
-                    <input type="text" id="sl-honor-proof-input" class="input-dark" style="margin:0; padding:9px 11px; font-size:0.84em; border-color:rgba(125,211,252,0.55); text-align:left;" placeholder="Nota voluntaria (100% opcional)..." autocomplete="off">
-                    <div class="sl-honor-chips-row" id="sl-optional-bitacora-chips"></div>
-                </div>
+            <!-- INPUT DESPLEGABLE DE BITÁCORA OPCIONAL -->
+            <div id="sl-optional-bitacora-wrap" class="sl-bitacora-drawer" style="display:none;">
+                <input type="text" id="sl-honor-proof-input" class="input-dark sl-eval-note-input" placeholder="Nota voluntaria (opcional)..." autocomplete="off">
+                <div class="sl-honor-chips-row" id="sl-optional-bitacora-chips"></div>
             </div>
 
-            <div class="modal-btn-row" style="margin-top:12px;">
-                <button class="btn" style="flex:1; padding:9px !important; font-size:0.76em !important; opacity:0.82;" onclick="abortSeal()">Volver</button>
+            <!-- FILA DISCRETA DE ENLACES FANTASMA -->
+            <div class="sl-eval-footer-links">
+                <button type="button" class="sl-eval-ghost-link" id="btn-eval-start-timer" style="display:none;" onclick="startTimerFromEvalModal()">Iniciar cronómetro</button>
+                <button type="button" class="sl-eval-ghost-link" id="btn-toggle-bitacora" onclick="toggleOptionalBitacora()">+ Nota</button>
+                <button type="button" class="sl-eval-ghost-link" id="btn-eval-back" onclick="abortSeal()">Volver</button>
             </div>
         </div>
     </div>

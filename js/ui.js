@@ -749,6 +749,9 @@ function openModal(id, silent = false) {
 function closeModal(id, silent = false) { 
     let m = document.getElementById(id); 
     if (!m) return;
+    if (id === 'confirm-modal' && typeof window.stopKandiaruEye === 'function') {
+        window.stopKandiaruEye();
+    }
     let wasOpen = m.style.display === 'flex' || m.style.display === 'block';
     m.style.display = 'none';
     if (wasOpen && !silent && typeof playSystemSound === 'function') {

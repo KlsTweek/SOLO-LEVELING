@@ -372,10 +372,16 @@ window.toggleOptionalBitacora = function(forceOpen = null) {
     let wrap = document.getElementById('sl-optional-bitacora-wrap');
     let btn = document.getElementById('btn-toggle-bitacora');
     if (!wrap) return;
-    let willShow = (forceOpen !== null) ? !!forceOpen : (wrap.style.display === 'none');
-    wrap.style.display = willShow ? 'block' : 'none';
+    let isCurrentlyOpen = wrap.dataset.slDrawerOpen === '1' || (wrap.dataset.slDrawerOpen !== '0' && wrap.style.display !== 'none');
+    let willShow = (forceOpen !== null) ? !!forceOpen : !isCurrentlyOpen;
+    if (window.SLFX && typeof window.SLFX.smoothToggleDrawer === 'function') {
+        window.SLFX.smoothToggleDrawer(wrap, willShow, { duration: 220 });
+    } else {
+        wrap.style.display = willShow ? 'block' : 'none';
+    }
     if (btn) {
-        btn.textContent = willShow ? '− Ocultar nota de Bitácora' : '+ Añadir nota a Bitácora';
+        btn.textContent = willShow ? '− Nota' : '+ Nota';
+        btn.classList.toggle('is-active', willShow);
     }
     if (willShow) {
         let inp = document.getElementById('sl-honor-proof-input');
@@ -500,25 +506,23 @@ function populateMissionEvaluationModal() {
     if (pendingReward.type === 'study' && hasEq("eq_acc_copper")) previewMP += 120;
     if (pendingReward.type === 'study' && p.sageTeaFocusMp) previewMP += 180;
 
-    let typeTagEl = document.getElementById('eval-mission-type-tag');
     let nameEl = document.getElementById('eval-mission-name');
     let rewRowEl = document.getElementById('eval-mission-rewards');
     let critHintEl = document.getElementById('eval-crit-hint');
 
-    if (typeTagEl) typeTagEl.textContent = typeTag;
     if (nameEl) nameEl.textContent = missionTitle;
 
     if (rewRowEl) {
         if (pendingReward.type === 'penalty') {
             rewRowEl.innerHTML = `
-                <span class="sl-eval-rew-pill">RESTAURA 35 HP / 50 SP</span>
-                <span class="sl-eval-rew-pill gold-pill">LIBERA PENALIZACIÓN</span>
+                <span class="sl-eval-rew-pill">+35 HP · +50 SP</span>
+                <span class="sl-eval-rew-pill">Libera penalización</span>
             `;
         } else {
             let pills = [];
             if (previewXP > 0) pills.push(`<span class="sl-eval-rew-pill">+${previewXP} XP</span>`);
-            if (previewGold > 0) pills.push(`<span class="sl-eval-rew-pill gold-pill">+${previewGold} G</span>`);
-            pills.push(`<span class="sl-eval-rew-pill mp-pill">+${previewMP} MP</span>`);
+            if (previewGold > 0) pills.push(`<span class="sl-eval-rew-pill">+${previewGold} G</span>`);
+            pills.push(`<span class="sl-eval-rew-pill">+${previewMP} MP</span>`);
             if (pendingReward.stat) {
                 const statNames = { str: 'STR', int: 'INT', agi: 'AGI' };
                 pills.push(`<span class="sl-eval-rew-pill">+0.05 ${statNames[pendingReward.stat] || pendingReward.stat.toUpperCase()}</span>`);
@@ -529,72 +533,60 @@ function populateMissionEvaluationModal() {
 
     let critChancePct = Math.round(getRankSCritChance() * 100);
     if (critHintEl) {
-        if (pendingReward.type !== 'penalty') {
+        if (pendingReward.type !== 'penalty' && critChancePct > 0) {
             critHintEl.style.display = 'block';
-            let extraXpTag = rankSXpMult > 1.0 ? ` • Bono Rango S +${Math.round((rankSXpMult - 1) * 100)}% EXP activo` : '';
+            let extraXpTag = rankSXpMult > 1.0 ? ` · +${Math.round((rankSXpMult - 1) * 100)}% XP` : '';
             critHintEl.textContent = critChancePct >= 100
-                ? `[ CRÍTICO AUTOMÁTICO RANGO S GARANTIZADO (100%)${extraXpTag} ]`
-                : `[ Prob. Crítico Rango S: ${critChancePct}% (+15% EXP / +15 MP)${extraXpTag} ]`;
+                ? `Crítico 100% garantizado${extraXpTag}`
+                : `Crítico ${critChancePct}%${extraXpTag}`;
         } else {
             critHintEl.style.display = 'none';
         }
     }
 
-    // Determinar si va a Modo A (1 toque directo) o Modo B (Ojo de Kandiaru 3 opciones)
-    let isInstantMode = true;
-    if (pendingReward.type === 'routine' && pendingReward.timerMet === false) {
-        isInstantMode = false;
-    }
-
-    let modeInstantEl = document.getElementById('eval-mode-instant');
-    let modeKandiaruEl = document.getElementById('eval-mode-kandiaru');
-    let readyBannerEl = document.getElementById('eval-ready-banner');
-    let instantHonestRowEl = document.getElementById('eval-instant-honest-row');
+    let isInstantMode = !(pendingReward.type === 'routine' && pendingReward.timerMet === false);
     let kandiaruSubEl = document.getElementById('eval-kandiaru-sub');
+    let secondaryRowEl = document.getElementById('eval-secondary-row');
     let startTimerBtn = document.getElementById('btn-eval-start-timer');
+    let metaSEl = document.getElementById('eval-meta-s');
+    let metaCEl = document.getElementById('eval-meta-c');
+    let metaFailEl = document.getElementById('eval-meta-fail');
 
-    if (modeInstantEl) modeInstantEl.style.display = isInstantMode ? 'block' : 'none';
-    if (modeKandiaruEl) modeKandiaruEl.style.display = isInstantMode ? 'none' : 'block';
-    if (instantHonestRowEl) {
-        instantHonestRowEl.style.display = (isInstantMode && pendingReward.type === 'routine') ? 'grid' : 'none';
-    }
-
-    if (isInstantMode && readyBannerEl) {
-        if (pendingReward.type === 'routine' && isTelem) {
-            readyBannerEl.textContent = `[ TELEMETRÍA REGISTRADA (${pendingReward.realMins || pendingReward.mins || 1} MIN) // LISTO PARA SELLAR ]`;
-        } else if (pendingReward.type === 'routine') {
-            readyBannerEl.textContent = `[ CRONÓMETRO CUMPLIDO // LISTO PARA SELLAR ]`;
-        } else {
-            readyBannerEl.textContent = `[ OBJETIVO VERIFICADO // SELLADO INSTANTÁNEO ]`;
-        }
-    }
-
-    if (!isInstantMode) {
-        if (kandiaruSubEl) {
-            if (!pendingReward.wasDeployed) {
-                kandiaruSubEl.textContent = 'Cronómetro no iniciado — Selecciona tu evaluación honesta (0 castigo por abrir):';
+    if (kandiaruSubEl) {
+        if (pendingReward.type === 'penalty') {
+            kandiaruSubEl.textContent = 'Directiva de supervivencia lista';
+        } else if (isInstantMode) {
+            if (pendingReward.type === 'routine' && isTelem) {
+                kandiaruSubEl.textContent = `Telemetría · ${pendingReward.realMins || pendingReward.mins || 1} min`;
+            } else if (pendingReward.type === 'routine') {
+                kandiaruSubEl.textContent = 'Cronómetro cumplido';
             } else {
-                kandiaruSubEl.textContent = `Tiempo en reloj: ${pendingReward.elapsedMins || 0}/${pendingReward.reqMins || pendingReward.mins || 15} min — Selecciona tu evaluación honesta:`;
+                kandiaruSubEl.textContent = 'Objetivo verificado';
             }
+        } else if (!pendingReward.wasDeployed) {
+            kandiaruSubEl.textContent = 'Sin cronómetro · Evaluación honesta';
+        } else {
+            kandiaruSubEl.textContent = `Reloj ${pendingReward.elapsedMins || 0}/${pendingReward.reqMins || pendingReward.mins || 15} min · Evaluación honesta`;
         }
+    }
 
-        let metaSEl = document.getElementById('eval-meta-s');
-        let metaCEl = document.getElementById('eval-meta-c');
-        let metaFailEl = document.getElementById('eval-meta-fail');
-        let rankCXp = Math.max(1, Math.floor((pendingReward.xp || 0) * 0.40));
+    if (metaSEl) {
+        metaSEl.textContent = pendingReward.type === 'penalty' ? 'Sellar penalización' : 'Completo';
+    }
+
+    if (secondaryRowEl) {
+        secondaryRowEl.style.display = (pendingReward.type === 'routine') ? 'grid' : 'none';
+    }
+
+    if (pendingReward.type === 'routine') {
         let ironBlocks = isIronBlockingFailureToday();
+        if (metaCEl) metaCEl.textContent = '40% XP · 0 G · Racha ok';
+        if (metaFailEl) metaFailEl.textContent = ironBlocks ? 'Iron bloquea' : '-8 HP';
+    }
 
-        if (metaSEl) metaSEl.textContent = `100% Recompensa (+${previewXP} XP${previewGold > 0 ? ' • +' + previewGold + ' G' : ''} • +${previewMP} MP)`;
-        if (metaCEl) metaCEl.textContent = `+${rankCXp} XP (40%) • 0 Oro • +15 MP • 0 Daño • Protege Racha`;
-        if (metaFailEl) {
-            metaFailEl.textContent = ironBlocks
-                ? `0 XP • 0 Oro • 0 HP (🛡️ Iron bloquea tu primer fallo de hoy)`
-                : `0 XP • 0 Oro • -8 HP leves (Cierra la misión sin mentir)`;
-        }
-
-        if (startTimerBtn) {
-            startTimerBtn.style.display = (!pendingReward.wasDeployed && pendingReward.id) ? 'block' : 'none';
-        }
+    if (startTimerBtn) {
+        let showStartTimer = (pendingReward.type === 'routine' && !pendingReward.timerMet && !pendingReward.wasDeployed && Boolean(pendingReward.id));
+        startTimerBtn.style.display = showStartTimer ? 'inline-flex' : 'none';
     }
 
     // Botón opcional de Igris (solo si está equipado y aún no tiene 100% de crítico garantizado)
@@ -602,22 +594,334 @@ function populateMissionEvaluationModal() {
     if (igrisBtn) {
         let igrisEquipped = p.equippedShadows && p.equippedShadows.includes('igris');
         let cost = getEffectiveActiveCost('igris');
-        igrisBtn.innerText = `⚔️ ORDENAR A ${COMMANDERS_META.igris.name.toUpperCase()}: CRÍTICO GARANTIZADO (-${cost} MP)`;
+        igrisBtn.innerText = `⚔️ ${COMMANDERS_META.igris.name.toUpperCase()} · CRÍTICO 100% (-${cost} MP)`;
         igrisBtn.style.display = (igrisEquipped && critChancePct < 100 && pendingReward.type !== 'penalty') ? 'block' : 'none';
     }
 
     // Reiniciar sección de nota 100% opcional de Bitácora
     let inp = document.getElementById('sl-honor-proof-input');
     if (inp) inp.value = pendingReward.honorNote || '';
-    toggleOptionalBitacora(false);
+    let noteWrap = document.getElementById('sl-optional-bitacora-wrap');
+    let noteBtn = document.getElementById('btn-toggle-bitacora');
+    if (noteWrap) {
+        noteWrap.style.display = 'none';
+        noteWrap.dataset.slDrawerOpen = '0';
+    }
+    if (noteBtn) {
+        noteBtn.textContent = '+ Nota';
+        noteBtn.classList.remove('is-active');
+    }
 
     let chipsContainer = document.getElementById('sl-optional-bitacora-chips');
     if (chipsContainer) {
         let presets = getOptionalBitacoraPresets(pendingReward);
         chipsContainer.innerHTML = presets.map(txt => {
             let safe = txt.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-            return `<span class="sl-honor-chip" onclick="let i=document.getElementById('sl-honor-proof-input'); if(i){ i.value='${safe}'; i.focus(); } if(typeof playSystemSound==='function') playSystemSound('type');">${txt}</span>`;
+            return `<span class="sl-honor-chip" onclick="let i=document.getElementById('sl-honor-proof-input'); if(i){ i.value='${safe}'; i.focus(); }">${txt}</span>`;
         }).join('');
+    }
+}
+
+/* ==========================================================================
+   5B. OJO DE KANDIARU REACTIVO + COREOGRAFÍA DE CONFIRMACIÓN (SLFX)
+   ========================================================================== */
+const _kandiaruEye = {
+    active: false,
+    blinkTimer: null,
+    scanTimer: null,
+    openAnim: null,
+    scanAnim: null,
+    blinkAnim: null,
+    handlers: [],
+    currentMood: 'neutral',
+    confirmLock: false
+};
+
+function _isEyeReducedMotion() {
+    if (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function') {
+        return window.SLFX.prefersReducedMotion();
+    }
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function _setKandiaruMood(mood) {
+    const wrap = document.getElementById('sl-kandiaru-eye-wrap');
+    if (!wrap) return;
+    const next = mood || 'neutral';
+    _kandiaruEye.currentMood = next;
+    wrap.setAttribute('data-eye-mood', next);
+}
+
+function _setKandiaruGaze(gx, gy) {
+    const gazeEl = document.getElementById('sl-eye-gaze');
+    if (!gazeEl) return;
+    if (_kandiaruEye.scanAnim) {
+        try { _kandiaruEye.scanAnim.cancel(); } catch (_) {}
+        _kandiaruEye.scanAnim = null;
+    }
+    const maxX = 11.5;
+    const maxY = 5.5;
+    const x = Math.max(-maxX, Math.min(maxX, gx));
+    const y = Math.max(-maxY, Math.min(maxY, gy));
+    gazeEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+}
+
+function _lookAtPoint(clientX, clientY) {
+    const svg = document.getElementById('sl-kandiaru-eye-svg');
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const norm = Math.min(1, dist / 150);
+    _setKandiaruGaze((dx / dist) * 11 * norm, (dy / dist) * 5.2 * norm);
+}
+
+function _lookAtElement(el) {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    _lookAtPoint(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+}
+
+function _scheduleKandiaruBlink() {
+    if (!_kandiaruEye.active || _isEyeReducedMotion()) return;
+    if (_kandiaruEye.blinkTimer) clearTimeout(_kandiaruEye.blinkTimer);
+    const delay = 2600 + Math.floor(Math.random() * 3200);
+    _kandiaruEye.blinkTimer = setTimeout(() => {
+        if (!_kandiaruEye.active) return;
+        const blinkEl = document.getElementById('sl-eye-blink');
+        if (blinkEl && typeof blinkEl.animate === 'function') {
+            const doDouble = Math.random() < 0.18;
+            const kf = doDouble
+                ? [
+                    { transform: 'scaleY(1)' },
+                    { transform: 'scaleY(0.05)', offset: 0.2 },
+                    { transform: 'scaleY(1)', offset: 0.44 },
+                    { transform: 'scaleY(0.08)', offset: 0.72 },
+                    { transform: 'scaleY(1)' }
+                ]
+                : [
+                    { transform: 'scaleY(1)' },
+                    { transform: 'scaleY(0.04)', offset: 0.45 },
+                    { transform: 'scaleY(1)' }
+                ];
+            if (_kandiaruEye.blinkAnim) {
+                try { _kandiaruEye.blinkAnim.cancel(); } catch (_) {}
+            }
+            _kandiaruEye.blinkAnim = blinkEl.animate(kf, {
+                duration: doDouble ? 340 : 175,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'none'
+            });
+        }
+        _scheduleKandiaruBlink();
+    }, delay);
+}
+
+function stopKandiaruEye() {
+    _kandiaruEye.active = false;
+    _kandiaruEye.confirmLock = false;
+    if (_kandiaruEye.blinkTimer) { clearTimeout(_kandiaruEye.blinkTimer); _kandiaruEye.blinkTimer = null; }
+    if (_kandiaruEye.scanTimer) { clearTimeout(_kandiaruEye.scanTimer); _kandiaruEye.scanTimer = null; }
+    ['openAnim', 'scanAnim', 'blinkAnim'].forEach(k => {
+        if (_kandiaruEye[k]) {
+            try { _kandiaruEye[k].cancel(); } catch (_) {}
+            _kandiaruEye[k] = null;
+        }
+    });
+    for (let i = 0; i < _kandiaruEye.handlers.length; i++) {
+        const h = _kandiaruEye.handlers[i];
+        h.el.removeEventListener(h.evt, h.fn, h.opts);
+    }
+    _kandiaruEye.handlers = [];
+    _setKandiaruMood('neutral');
+    const gazeEl = document.getElementById('sl-eye-gaze');
+    if (gazeEl) gazeEl.style.transform = 'translate3d(0px, 0px, 0)';
+}
+window.stopKandiaruEye = stopKandiaruEye;
+
+function startKandiaruEye() {
+    stopKandiaruEye();
+    const modal = document.getElementById('confirm-modal');
+    const wrap = document.getElementById('sl-kandiaru-eye-wrap');
+    const apertureEl = document.getElementById('sl-eye-aperture');
+    const gazeEl = document.getElementById('sl-eye-gaze');
+    if (!modal || !wrap) return;
+
+    _kandiaruEye.active = true;
+    _setKandiaruMood('neutral');
+    if (gazeEl) gazeEl.style.transform = 'translate3d(0px, 0px, 0)';
+
+    const reduced = _isEyeReducedMotion();
+
+    if (!reduced && apertureEl && typeof apertureEl.animate === 'function') {
+        _kandiaruEye.openAnim = apertureEl.animate([
+            { transform: 'scaleY(0.03)', opacity: 0.2 },
+            { transform: 'scaleY(0.03)', opacity: 0.55, offset: 0.16 },
+            { transform: 'scaleY(1.04)', opacity: 1, offset: 0.78 },
+            { transform: 'scaleY(1)', opacity: 1 }
+        ], {
+            duration: 320,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            fill: 'none'
+        });
+
+        _kandiaruEye.scanTimer = setTimeout(() => {
+            if (!_kandiaruEye.active || !gazeEl || typeof gazeEl.animate !== 'function') return;
+            _kandiaruEye.scanAnim = gazeEl.animate([
+                { transform: 'translate3d(0px, 0px, 0)' },
+                { transform: 'translate3d(-7.5px, 0px, 0)', offset: 0.32 },
+                { transform: 'translate3d(7.5px, 0px, 0)', offset: 0.72 },
+                { transform: 'translate3d(0px, 0px, 0)' }
+            ], {
+                duration: 680,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'none'
+            });
+            _kandiaruEye.scanAnim.onfinish = () => { _kandiaruEye.scanAnim = null; };
+        }, 310);
+
+        _scheduleKandiaruBlink();
+    }
+
+    const bind = (el, evt, fn, opts) => {
+        if (!el) return;
+        el.addEventListener(evt, fn, opts);
+        _kandiaruEye.handlers.push({ el, evt, fn, opts });
+    };
+
+    const content = modal.querySelector('.sl-eval-modal-box') || modal;
+    const onPointerMove = (e) => {
+        if (!_kandiaruEye.active || _kandiaruEye.confirmLock || reduced) return;
+        const targetBtn = e.target && e.target.closest ? e.target.closest('[data-eye-target]') : null;
+        if (targetBtn) {
+            _setKandiaruMood(targetBtn.getAttribute('data-eye-target'));
+        } else {
+            _setKandiaruMood('neutral');
+        }
+        _lookAtPoint(e.clientX, e.clientY);
+    };
+    const onPointerLeave = () => {
+        if (!_kandiaruEye.active || _kandiaruEye.confirmLock) return;
+        _setKandiaruMood('neutral');
+        _setKandiaruGaze(0, 0);
+    };
+    bind(content, 'pointermove', onPointerMove, { passive: true });
+    bind(content, 'mouseleave', onPointerLeave, { passive: true });
+
+    const targetBtns = content.querySelectorAll('[data-eye-target]');
+    for (let i = 0; i < targetBtns.length; i++) {
+        const btn = targetBtns[i];
+        const mood = btn.getAttribute('data-eye-target') || 'neutral';
+        const reactBtn = (e) => {
+            if (!_kandiaruEye.active || _kandiaruEye.confirmLock) return;
+            _setKandiaruMood(mood);
+            if (!reduced) {
+                if (e && e.touches && e.touches[0]) {
+                    _lookAtPoint(e.touches[0].clientX, e.touches[0].clientY);
+                } else {
+                    _lookAtElement(btn);
+                }
+            }
+        };
+        bind(btn, 'mouseenter', reactBtn, { passive: true });
+        bind(btn, 'pointerdown', reactBtn, { passive: true });
+        bind(btn, 'touchstart', reactBtn, { passive: true });
+        bind(btn, 'focusin', reactBtn, { passive: true });
+    }
+}
+
+function _withVirtualOrigin(rect, fn) {
+    if (!rect || (!rect.width && !rect.height) || !document.body) {
+        return;
+    }
+    const anchor = document.createElement('div');
+    anchor.style.cssText = `position:fixed;left:${(rect.left + rect.width * 0.5).toFixed(1)}px;top:${(rect.top + rect.height * 0.5).toFixed(1)}px;width:2px;height:2px;pointer-events:none;opacity:0;z-index:-1;`;
+    document.body.appendChild(anchor);
+    try {
+        fn(anchor);
+    } finally {
+        if (anchor.parentNode) anchor.parentNode.removeChild(anchor);
+    }
+}
+
+function _playCritMicroFlash() {
+    if (_isEyeReducedMotion() || !document.body) return;
+    const flash = document.createElement('div');
+    flash.className = 'sl-fx-crit-flash';
+    document.body.appendChild(flash);
+    setTimeout(() => { if (flash.parentNode) flash.parentNode.removeChild(flash); }, 280);
+}
+
+function _runConfirmChoreography(choice, originRect, outcome) {
+    if (!window.SLFX) return;
+    const reduced = _isEyeReducedMotion();
+
+    if (choice === 'S') {
+        const isCrit = Boolean(outcome && outcome.isCrit);
+        const isPenalty = Boolean(outcome && outcome.type === 'penalty');
+        if (isCrit) _playCritMicroFlash();
+
+        _withVirtualOrigin(originRect, (anchor) => {
+            if (isCrit) {
+                window.SLFX.impactPulse(anchor, 'white');
+            }
+            if (isPenalty) {
+                window.SLFX.spawnEnergyShards(anchor, '#hp-wrap', {
+                    count: 6, color: 'white', duration: 480,
+                    onArrive: () => window.SLFX.impactPulse('#hp-wrap', 'cyan')
+                });
+                return;
+            }
+            window.SLFX.spawnEnergyShards(anchor, '#xp-bar', {
+                count: isCrit ? 10 : 5,
+                color: isCrit ? 'white' : 'cyan',
+                duration: 480,
+                onArrive: () => window.SLFX.impactPulse('#xp-bar', isCrit ? 'white' : 'cyan')
+            });
+            window.SLFX.spawnEnergyShards(anchor, '#gold-display', {
+                count: isCrit ? 8 : 4,
+                color: 'white',
+                duration: 540,
+                onArrive: () => window.SLFX.impactPulse('#gold-display', 'white')
+            });
+            window.SLFX.spawnEnergyShards(anchor, '#mp-bar', {
+                count: isCrit ? 8 : 4,
+                color: 'ice',
+                duration: 580,
+                onArrive: () => window.SLFX.impactPulse('#mp-bar', isCrit ? 'white' : 'cyan')
+            });
+        });
+    } else if (choice === 'C') {
+        _withVirtualOrigin(originRect, (anchor) => {
+            window.SLFX.spawnEnergyShards(anchor, '#xp-bar', {
+                count: 4, color: 'ice', duration: 540,
+                onArrive: () => window.SLFX.impactPulse('#xp-bar', 'cyan')
+            });
+            window.SLFX.spawnEnergyShards(anchor, '#mp-bar', {
+                count: 3, color: 'ice', duration: 590,
+                onArrive: () => window.SLFX.impactPulse('#mp-bar', 'cyan')
+            });
+        });
+    } else if (choice === 'FAIL') {
+        if (outcome && outcome.ironBlocked) {
+            _withVirtualOrigin(originRect, (anchor) => {
+                window.SLFX.impactPulse(anchor, 'purple');
+            });
+            window.SLFX.impactPulse('#hp-wrap', 'purple');
+            if (!reduced) {
+                setTimeout(() => {
+                    if (window.SLFX) window.SLFX.impactPulse('#hp-wrap', 'cyan');
+                }, 110);
+            }
+        } else {
+            window.SLFX.screenMicroShake(1);
+            window.SLFX.impactPulse('#hp-wrap', 'danger');
+        }
     }
 }
 
@@ -631,9 +935,11 @@ function openSealModal(rewardData) {
     } else {
         openModal('confirm-modal');
     }
+    startKandiaruEye();
 }
 
 function abortSeal() {
+    stopKandiaruEye();
     pendingReward = null;
     closeModal('confirm-modal');
 }
@@ -650,19 +956,37 @@ window.startTimerFromEvalModal = function() {
     }
 };
 
-window.confirmMissionEvaluation = function(choice) {
-    if (!pendingReward || !p) return;
+window.confirmMissionEvaluation = function(choice, triggerEl) {
+    if (!pendingReward || !p || _kandiaruEye.confirmLock) return;
+    _kandiaruEye.confirmLock = true;
     captureOptionalBitacoraNote();
 
-    if (choice === 'C') {
-        executeSealRankC();
-    } else if (choice === 'FAIL') {
-        executeSealFailToday();
+    let btnEl = triggerEl || document.getElementById(
+        choice === 'C' ? 'btn-eval-rank-c' : (choice === 'FAIL' ? 'btn-eval-rank-fail' : 'btn-eval-rank-s')
+    );
+    let originRect = btnEl ? btnEl.getBoundingClientRect() : null;
+
+    const finalize = () => {
+        let outcome = null;
+        if (choice === 'C') {
+            outcome = executeSealRankC();
+        } else if (choice === 'FAIL') {
+            outcome = executeSealFailToday();
+        } else {
+            outcome = executeSealSuccess(false);
+        }
+        if (typeof completeOnboardingStep === 'function') {
+            completeOnboardingStep('first_directive');
+        }
+        _runConfirmChoreography(choice, originRect, outcome);
+    };
+
+    if (choice !== 'C' && choice !== 'FAIL' && !_isEyeReducedMotion()) {
+        _setKandiaruMood('dilate');
+        _setKandiaruGaze(0, 0);
+        setTimeout(finalize, 145);
     } else {
-        executeSealSuccess(false);
-    }
-    if (typeof completeOnboardingStep === 'function') {
-        completeOnboardingStep('first_directive');
+        finalize();
     }
 };
 
@@ -867,7 +1191,11 @@ function executeSealFailToday() {
     let ironImmune = !!(p.ironImmunityUntil && now < p.ironImmunityUntil);
     let ironUsedToday = (p.ironDailySaveDay === currentDayStr || p.ironFailBlockDay === currentDayStr);
 
+    let ironBlocked = false;
+    let appliedDmg = 0;
+
     if ((ironActive && !ironUsedToday) || ironImmune) {
+        ironBlocked = true;
         if (ironActive && !ironUsedToday) {
             p.ironDailySaveDay = currentDayStr;
             p.ironFailBlockDay = currentDayStr;
@@ -880,6 +1208,7 @@ function executeSealFailToday() {
         if (p.cryoBuffUntil && now < p.cryoBuffUntil) dmg = +(dmg * 0.5).toFixed(1);
         if (hasEq("eq_a_leather")) dmg = Math.max(2, +(dmg - 3).toFixed(1));
         if (hasEq("eq_acc_gate")) dmg = +(dmg * 0.5).toFixed(1);
+        appliedDmg = dmg;
 
         p.hp = Math.max(0, +(p.hp - dmg).toFixed(1));
         if (typeof playSystemSound === "function") playSystemSound('danger');
@@ -890,7 +1219,7 @@ function executeSealFailToday() {
             saveData();
             if (typeof updateHUD === "function") updateHUD();
             triggerDeath("Colapso vital tras acumular desgaste crítico.", "routine");
-            return;
+            return { ironBlocked: false, dmg: appliedDmg };
         }
     }
 
@@ -902,6 +1231,7 @@ function executeSealFailToday() {
     if (typeof triggerAiMonarchComment === "function") {
         triggerAiMonarchComment('stamina_status', { event: 'mission_fail', tone: 'alert' });
     }
+    return { ironBlocked, dmg: appliedDmg };
 }
 
 function executeSealSuccess(forcedCrit = false) {
@@ -1308,6 +1638,7 @@ function executeSealSuccess(forcedCrit = false) {
         checkLevelUpAfterSeal(maxHP, currentDayStr);
     }
 
+    let rewardType = pendingReward ? pendingReward.type : 'routine';
     pendingReward = null;
     ensureShadowStructure();
     if (typeof checkHiddenQuestOverachievement === "function") {
@@ -1321,6 +1652,7 @@ function executeSealSuccess(forcedCrit = false) {
     if (typeof triggerAiMonarchComment === "function") {
         triggerAiMonarchComment(null, { event: 'mission_seal' });
     }
+    return { isCrit, finalXP, finalGold, mpGain, type: rewardType };
 }
 
 function triggerBeruPredation(sourceLabel = '') {

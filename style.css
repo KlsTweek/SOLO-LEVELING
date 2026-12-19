@@ -3467,176 +3467,236 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     box-shadow: 0 0 25px rgba(0, 255, 204, 0.4); text-align: center;
 }
 
-/* 11. MODAL DE EVALUACIÓN DE MISIÓN (DISEÑO HOLOGRÁFICO DEL SISTEMA) */
-.sl-eval-modal-box {
+/* 11. MODAL DE EVALUACIÓN DE MISIÓN (DESATURADO + OJO DE KANDIARU REACTIVO) */
+#confirm-modal.sl-eval-backdrop {
+    background: rgba(2, 5, 14, 0.94) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+#confirm-modal .modal-content.sl-eval-modal-box {
     position: relative;
     overflow-x: hidden;
     text-align: center;
+    background: #030816 !important;
+    border: 1px solid rgba(125, 211, 252, 0.42);
+    box-shadow: 0 0 28px rgba(0, 229, 255, 0.16), inset 0 0 24px rgba(2, 6, 17, 0.9);
+    padding: 18px 16px 14px 16px;
 }
 
-.sl-eval-mission-box {
-    background: rgba(2, 9, 22, 0.88);
-    border: 1px solid rgba(125, 211, 252, 0.45);
-    border-left: 2.5px solid #00e5ff;
-    padding: 11px 13px;
-    margin-bottom: 12px;
-    text-align: center;
-    box-shadow: inset 0 0 16px rgba(0, 170, 255, 0.12);
+.sl-eval-header {
+    margin-bottom: 10px !important;
 }
 
-.sl-eval-type-tag {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68em;
-    color: #7dd3fc;
-    letter-spacing: 1.4px;
+.sl-eval-summary {
+    padding: 2px 4px 8px 4px;
     margin-bottom: 4px;
+    border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+    text-align: center;
 }
 
 .sl-eval-mission-title {
     font-family: 'Exo 2', sans-serif;
-    font-size: 1.12em;
+    font-size: 1.08em;
     font-weight: 700;
     color: #ffffff;
-    letter-spacing: 0.6px;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+    margin-bottom: 7px;
 }
 
 .sl-eval-rewards-row {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 6px;
+    align-items: center;
+    gap: 5px;
 }
 
 .sl-eval-rew-pill {
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.72em;
-    padding: 3px 8px;
-    background: rgba(6, 20, 42, 0.92);
-    border: 1px solid rgba(125, 211, 252, 0.42);
-    color: #e0f2fe;
+    font-size: 0.7em;
+    padding: 2px 7px;
+    background: rgba(2, 6, 17, 0.9);
+    border: 1px solid rgba(125, 211, 252, 0.34);
+    color: #ffffff;
     border-radius: 1px;
-}
-
-.sl-eval-rew-pill.gold-pill {
-    border-color: rgba(253, 224, 71, 0.55);
-    color: #fef08a;
-}
-
-.sl-eval-rew-pill.mp-pill {
-    border-color: rgba(192, 132, 252, 0.55);
-    color: #e9d5ff;
+    letter-spacing: 0.3px;
 }
 
 .sl-eval-crit-hint {
-    margin-top: 7px;
+    margin-top: 5px;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68em;
+    font-size: 0.66em;
     color: #7dd3fc;
     letter-spacing: 0.5px;
+    opacity: 0.9;
 }
 
-.sl-eval-ready-banner {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.72em;
-    color: #a7f3d0;
-    background: rgba(6, 40, 32, 0.45);
-    border: 1px solid rgba(110, 231, 183, 0.45);
-    padding: 6px 10px;
-    margin-bottom: 10px;
-    letter-spacing: 0.8px;
+/* ===== OJO DE KANDIARU FLOTANTE Y REACTIVO (SOLO GPU) ===== */
+.sl-kandiaru-stage {
+    padding: 8px 0 10px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
 }
 
-.sl-kandiaru-prompt {
-    background: rgba(8, 18, 38, 0.92);
-    border: 1px solid rgba(125, 211, 252, 0.55);
-    padding: 10px 12px;
-    margin-bottom: 10px;
-    text-align: center;
-    box-shadow: 0 0 14px rgba(0, 210, 255, 0.14);
+.sl-kandiaru-eye-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 176px;
+    height: 86px;
+    margin: 0 auto 4px auto;
+    background: transparent;
+    border: none;
+    overflow: visible;
 }
 
-.sl-kandiaru-question {
-    font-family: 'Exo 2', sans-serif;
-    font-size: 0.88em;
-    font-weight: 700;
-    color: #ffffff;
-    line-height: 1.35;
-    text-shadow: 0 0 8px rgba(0, 229, 255, 0.75);
+.sl-kandiaru-aura {
+    position: absolute;
+    inset: -12px -18px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(0, 229, 255, 0.22) 0%, rgba(125, 211, 252, 0.08) 42%, rgba(2, 6, 17, 0) 72%);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+    will-change: transform, opacity;
+}
+
+.sl-kandiaru-eye-svg {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 164px;
+    height: 82px;
+    overflow: visible;
+    filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.35));
+    transition: filter 0.25s ease;
+}
+
+.sl-eye-aperture,
+.sl-eye-blink,
+.sl-eye-mood-lid,
+.sl-eye-ring,
+.sl-eye-pupil-wrap,
+.sl-eye-pupil-shape {
+    transform-origin: 90px 45px;
+    will-change: transform, opacity;
+}
+
+.sl-eye-gaze {
+    transform: translate3d(0px, 0px, 0);
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.sl-eye-mood-lid {
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-eye-pupil-wrap {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-eye-pupil-shape {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.22s ease;
+}
+
+.sl-eye-ring-outer {
+    animation: slEyeSpinCW 22s linear infinite;
+}
+
+.sl-eye-ring-inner {
+    animation: slEyeSpinCCW 15s linear infinite;
+}
+
+@keyframes slEyeSpinCW {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+@keyframes slEyeSpinCCW {
+    from { transform: rotate(360deg); }
+    to   { transform: rotate(0deg); }
+}
+
+/* Expresión RANGO S: iris amplio y luminoso en blanco-cian, anillos calmos */
+.sl-kandiaru-eye-wrap[data-eye-mood="s"] .sl-kandiaru-aura {
+    background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.24) 0%, rgba(0, 229, 255, 0.26) 38%, rgba(2, 6, 17, 0) 74%);
+    transform: scale(1.08);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="s"] .sl-kandiaru-eye-svg {
+    filter: drop-shadow(0 0 14px rgba(0, 229, 255, 0.6));
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="s"] .sl-eye-pupil-wrap {
+    transform: scale(1.14);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="s"] .sl-eye-pupil-shape {
+    stroke: #ffffff;
+}
+
+/* Expresión RANGO C: párpado entrecerrado analítico y anillos frenados */
+.sl-kandiaru-eye-wrap[data-eye-mood="c"] .sl-eye-mood-lid {
+    transform: scaleY(0.68);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="c"] .sl-eye-ring-outer,
+.sl-kandiaru-eye-wrap[data-eye-mood="c"] .sl-eye-ring-inner {
+    animation-play-state: paused;
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="c"] .sl-eye-pupil-wrap {
+    transform: scale(0.92);
+}
+
+/* Expresión FALLÉ HOY: pupila en rendija afilada con borde #ff2a55 y aura roja tensa */
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-kandiaru-aura {
+    background: radial-gradient(ellipse at center, rgba(255, 42, 85, 0.34) 0%, rgba(255, 42, 85, 0.1) 46%, rgba(2, 6, 17, 0) 74%);
+    transform: scale(1.04);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-kandiaru-eye-svg {
+    filter: drop-shadow(0 0 12px rgba(255, 42, 85, 0.55));
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-eye-pupil-shape {
+    transform: scaleX(0.34) scaleY(1.28);
+    stroke: #ff2a55;
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-eye-iris-rim {
+    stroke: #ff2a55;
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-eye-lid-upper {
+    stroke: #ff2a55;
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-eye-ring-outer {
+    animation-duration: 9s;
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="fail"] .sl-eye-ring-inner {
+    animation-duration: 6s;
+}
+
+/* Dilatación breve al confirmar RANGO S */
+.sl-kandiaru-eye-wrap[data-eye-mood="dilate"] .sl-kandiaru-aura {
+    background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.42) 0%, rgba(0, 229, 255, 0.36) 44%, rgba(2, 6, 17, 0) 76%);
+    transform: scale(1.22);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="dilate"] .sl-eye-pupil-wrap {
+    transform: scale(1.26);
+}
+.sl-kandiaru-eye-wrap[data-eye-mood="dilate"] .sl-eye-pupil-shape {
+    stroke: #ffffff;
 }
 
 .sl-kandiaru-sub {
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.68em;
-    color: #94a3b8;
-    margin-top: 4px;
+    font-size: 0.67em;
+    color: #7dd3fc;
+    opacity: 0.78;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
 }
 
-/* ===== OJO DE KANDIARU (SOLO TRANSFORM + OPACITY, 60 FPS) ===== */
-.sl-kandiaru-eye-wrap {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin: 0 auto 8px auto;
-    width: 104px;
-    height: 50px;
-    background: #020611;
-    border: 1px solid rgba(125, 211, 252, 0.22);
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.sl-kandiaru-eye-svg {
-    display: block;
-    width: 96px;
-    height: 48px;
-}
-
-.sl-kandiaru-eye-open {
-    transform-box: fill-box;
-    transform-origin: center center;
-    opacity: 0;
-    transform: scaleY(0.05);
-    animation: slKandiaruOpen 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    will-change: transform, opacity;
-}
-
-.sl-kandiaru-eyelid {
-    transform-box: fill-box;
-    transform-origin: center center;
-    animation: slKandiaruBlink 6s cubic-bezier(0.22, 1, 0.36, 1) 2.5s infinite;
-    will-change: transform, opacity;
-}
-
-.sl-kandiaru-pupil {
-    transform-box: fill-box;
-    transform-origin: center center;
-    animation: slKandiaruScan 2.3s cubic-bezier(0.45, 0, 0.55, 1) 0.45s 1 forwards;
-    will-change: transform, opacity;
-}
-
-@keyframes slKandiaruOpen {
-    0%   { opacity: 0.1; transform: scaleY(0.04); }
-    45%  { opacity: 1;   transform: scaleY(1.04); }
-    100% { opacity: 1;   transform: scaleY(1); }
-}
-
-@keyframes slKandiaruScan {
-    0%   { transform: translateX(0px) scale(0.96); opacity: 0.85; }
-    24%  { transform: translateX(-8px) scale(1);   opacity: 1; }
-    62%  { transform: translateX(8px) scale(1);    opacity: 1; }
-    84%  { transform: translateX(-1px) scale(1);   opacity: 1; }
-    100% { transform: translateX(0px) scale(1);    opacity: 1; }
-}
-
-@keyframes slKandiaruBlink {
-    0%, 92%, 100% { transform: scaleY(1);    opacity: 1; }
-    95%           { transform: scaleY(0.06); opacity: 0.5; }
-    97.5%         { transform: scaleY(1);    opacity: 1; }
-}
-
-.sl-eval-options-stack {
+/* Acciones concisas de evaluación */
+.sl-eval-actions {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -3650,39 +3710,98 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 12px 10px !important;
-    line-height: 1.25;
+    gap: 2px;
+    line-height: 1.2;
 }
 
 .sl-eval-btn-s {
-    border-color: #7dd3fc !important;
-    box-shadow: 0 0 16px rgba(0, 229, 255, 0.28) !important;
+    padding: 12px 10px !important;
+    border-color: #00e5ff !important;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.24) !important;
+}
+
+.sl-eval-secondary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.sl-eval-btn-c,
+.sl-eval-btn-fail {
+    padding: 9px 6px !important;
+}
+
+.sl-eval-btn-title {
+    font-size: 0.92em;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.sl-eval-secondary-row .sl-eval-btn-title {
+    font-size: 0.78em;
+    letter-spacing: 0.3px;
 }
 
 .sl-eval-btn-meta {
     display: block;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.74em;
+    font-size: 0.68em;
     font-weight: 400;
-    opacity: 0.88;
-    letter-spacing: 0.3px;
+    opacity: 0.82;
+    letter-spacing: 0.2px;
     text-transform: none;
 }
 
-.sl-eval-instant-honest-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+.sl-eval-igris-btn {
+    width: 100%;
     margin-top: 8px;
+    padding: 8px 10px !important;
+    font-size: 0.72em !important;
 }
 
-.sl-eval-compact-btn {
-    width: 100%;
-    padding: 8px 6px !important;
-    font-size: 0.72em !important;
+.sl-bitacora-drawer {
+    margin-top: 10px;
+    text-align: left;
+}
+
+.sl-eval-note-input {
+    margin: 0 !important;
+    padding: 8px 10px !important;
+    font-size: 0.82em !important;
+    background: #020611 !important;
+    border-color: rgba(125, 211, 252, 0.45) !important;
+    text-align: left !important;
+}
+
+.sl-eval-footer-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(125, 211, 252, 0.14);
+}
+
+.sl-eval-ghost-link {
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    color: #7dd3fc;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em;
     letter-spacing: 0.4px;
-    opacity: 0.92;
+    cursor: pointer;
+    opacity: 0.78;
+    transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.sl-eval-ghost-link:hover,
+.sl-eval-ghost-link:active,
+.sl-eval-ghost-link.is-active {
+    opacity: 1;
+    color: #ffffff;
 }
 
 .sl-eval-subtle-btn {
@@ -3700,32 +3819,6 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
 .sl-eval-subtle-btn:active {
     opacity: 1;
     border-color: #7dd3fc !important;
-}
-
-.sl-bitacora-opt-section {
-    margin-top: 11px;
-    padding-top: 9px;
-    border-top: 1px dashed rgba(125, 211, 252, 0.22);
-    text-align: center;
-}
-
-.sl-bitacora-opt-toggle {
-    background: transparent;
-    border: 1px solid rgba(125, 211, 252, 0.35);
-    color: #bae6fd;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.72em;
-    padding: 5px 12px;
-    cursor: pointer;
-    letter-spacing: 0.5px;
-    transition: all 0.18s ease;
-}
-
-.sl-bitacora-opt-toggle:hover,
-.sl-bitacora-opt-toggle:active {
-    background: rgba(14, 165, 233, 0.2);
-    border-color: #ffffff;
-    color: #ffffff;
 }
 
 .goal-row-failed {
@@ -6979,13 +7072,22 @@ body.penalty-active #receptacle-guide-console {
     .sl-guide-console,
     .sl-fx-shard,
     .sl-fx-pulse-ring,
+    .sl-fx-crit-flash,
     .sl-ghost-layer,
     .sl-ghost-trail,
-    .sl-ghost-lead {
+    .sl-ghost-lead,
+    .sl-eye-ring-outer,
+    .sl-eye-ring-inner,
+    .sl-eye-gaze,
+    .sl-eye-mood-lid,
+    .sl-eye-pupil-wrap,
+    .sl-eye-pupil-shape,
+    .sl-kandiaru-aura {
         animation: none !important;
         transition: none !important;
     }
     .sl-fx-layer,
+    .sl-fx-crit-flash,
     .sl-ghost-layer {
         display: none !important;
     }
@@ -7002,6 +7104,22 @@ body.penalty-active #receptacle-guide-console {
     z-index: 14800;
     overflow: hidden;
     contain: layout style size;
+}
+
+.sl-fx-crit-flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 14790;
+    background: radial-gradient(circle at center, rgba(255, 255, 255, 0.24) 0%, rgba(0, 229, 255, 0.1) 45%, rgba(2, 6, 17, 0) 78%);
+    animation: slFxCritFlash 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: opacity, transform;
+}
+
+@keyframes slFxCritFlash {
+    0%   { opacity: 0; transform: scale(0.96); }
+    25%  { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.03); }
 }
 
 .sl-fx-shard {
