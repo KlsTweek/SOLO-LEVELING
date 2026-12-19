@@ -1800,9 +1800,123 @@ function _getBlipAngleDeg(x, y) {
     return (deg + 360) % 360;
 }
 
+let _sonarRafId = null;
+let _sonarLastAngleDeg = null;
+const _sonarEchoCooldowns = {};
+
+function _isSonarReducedMotion() {
+    if (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function') {
+        return window.SLFX.prefersReducedMotion();
+    }
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function _isSonarLoopEligible() {
+    if (document.hidden || _isSonarScanning || _isSonarReducedMotion()) return false;
+    let tabBosses = document.getElementById('tab-bosses');
+    if (!tabBosses || tabBosses.classList.contains('hidden')) return false;
+    let beam = document.querySelector('#dungeon-list-container .sonar-sweep-beam');
+    if (!beam || !beam.isConnected) return false;
+    return true;
+}
+
+function _readSonarBeamAngleDeg(beamEl) {
+    if (!beamEl) return null;
+    let tr = window.getComputedStyle(beamEl).transform;
+    if (!tr || tr === 'none') return 0;
+    let a = 1;
+    let b = 0;
+    if (typeof DOMMatrixReadOnly === 'function') {
+        try {
+            let m = new DOMMatrixReadOnly(tr);
+            a = m.a;
+            b = m.b;
+        } catch (_) {}
+    } else {
+        let match = tr.match(/matrix\(([^)]+)\)/);
+        if (match) {
+            let parts = match[1].split(',');
+            a = parseFloat(parts[0]) || 1;
+            b = parseFloat(parts[1]) || 0;
+        }
+    }
+    let deg = (Math.atan2(b, a) * 180) / Math.PI;
+    return (deg + 360) % 360;
+}
+
+function _angleCrossedCW(prevDeg, currDeg, targetDeg) {
+    let delta = (currDeg - prevDeg + 360) % 360;
+    if (delta <= 0 || delta > 180) return false;
+    let offset = (targetDeg - prevDeg + 360) % 360;
+    return offset > 0 && offset <= delta;
+}
+
+function _triggerBlipRadarEcho(blipEl) {
+    if (!blipEl) return;
+    blipEl.classList.remove('radar-echo-peak');
+    void blipEl.offsetWidth;
+    blipEl.classList.add('radar-echo-peak');
+    if (blipEl._slEchoTimer) clearTimeout(blipEl._slEchoTimer);
+    blipEl._slEchoTimer = setTimeout(() => {
+        blipEl.classList.remove('radar-echo-peak');
+        blipEl._slEchoTimer = null;
+    }, 2100);
+}
+
+function _sonarPhysicsTick() {
+    if (!_isSonarLoopEligible()) {
+        _sonarRafId = null;
+        _sonarLastAngleDeg = null;
+        return;
+    }
+    let beam = document.querySelector('#dungeon-list-container .sonar-sweep-beam');
+    let currAngle = _readSonarBeamAngleDeg(beam);
+    if (currAngle !== null && _sonarLastAngleDeg !== null && Array.isArray(currentRadarBlips) && currentRadarBlips.length) {
+        let now = performance.now();
+        for (let i = 0; i < currentRadarBlips.length; i++) {
+            let b = currentRadarBlips[i];
+            if (!b || !b.dung) continue;
+            let id = b.dung.id;
+            let blipAngle = _getBlipAngleDeg(b.x, b.y);
+            if (_angleCrossedCW(_sonarLastAngleDeg, currAngle, blipAngle)) {
+                let lastAt = _sonarEchoCooldowns[id] || 0;
+                if (now - lastAt > 2400) {
+                    _sonarEchoCooldowns[id] = now;
+                    let el = document.querySelector(`#dungeon-list-container .sonar-blip[data-dung-id="${id}"]`);
+                    if (el && !el.classList.contains('blip-hidden')) {
+                        _triggerBlipRadarEcho(el);
+                    }
+                }
+            }
+        }
+    }
+    _sonarLastAngleDeg = currAngle;
+    _sonarRafId = requestAnimationFrame(_sonarPhysicsTick);
+}
+
+window.syncSonarPhysicsLoop = function() {
+    if (!_isSonarLoopEligible()) {
+        if (_sonarRafId !== null) {
+            cancelAnimationFrame(_sonarRafId);
+            _sonarRafId = null;
+        }
+        _sonarLastAngleDeg = null;
+        return;
+    }
+    if (_sonarRafId === null) {
+        _sonarLastAngleDeg = null;
+        _sonarRafId = requestAnimationFrame(_sonarPhysicsTick);
+    }
+};
+
+document.addEventListener('visibilitychange', () => {
+    if (typeof window.syncSonarPhysicsLoop === 'function') window.syncSonarPhysicsLoop();
+});
+
 function rescanRadarHorizon() {
     if (_isSonarScanning) return;
     _isSonarScanning = true;
+    if (typeof window.syncSonarPhysicsLoop === 'function') window.syncSonarPhysicsLoop();
     _sonarScanTimers.forEach(t => clearTimeout(t));
     _sonarScanTimers = [];
 
@@ -1880,7 +1994,8 @@ function rescanRadarHorizon() {
                 el.classList.remove('blip-hidden', 'blip-lock-in');
             });
         }
-        updateSonarTerminalOnly();
+        updateSonarTerminalOnly(true);
+        if (typeof window.syncSonarPhysicsLoop === 'function') window.syncSonarPhysicsLoop();
         if (typeof systemNotify === "function") {
             systemNotify(usedBeacon
                 ? "SOBRECARGA CARMESÍ COMPLETADA: Portales de alto rango fijados durante 30 minutos."
@@ -1894,20 +2009,23 @@ function selectRadarBlip(dungId) {
     if (_isSonarScanning) return;
     if (typeof completeOnboardingStep === 'function') completeOnboardingStep('sonar_radar');
     let tappedBlip = document.querySelector(`#dungeon-list-container .sonar-blip[data-dung-id="${dungId}"]`);
-    if (tappedBlip) {
-        let ring = document.createElement('span');
-        ring.className = 'sl-sonar-ripple-ring';
-        tappedBlip.appendChild(ring);
-        setTimeout(() => { ring.remove(); }, 440);
+    if (tappedBlip && !_isSonarReducedMotion()) {
+        let oldReticle = tappedBlip.querySelector('.sl-sonar-reticle-lock');
+        if (oldReticle) oldReticle.remove();
+        let reticle = document.createElement('span');
+        reticle.className = 'sl-sonar-reticle-lock' + (tappedBlip.classList.contains('red-gate-blip') ? ' is-red' : '');
+        tappedBlip.appendChild(reticle);
+        setTimeout(() => { reticle.remove(); }, 250);
     }
-    if (selectedRadarDungId === dungId) return;
+    let changed = (selectedRadarDungId !== dungId);
+    if (!changed) return;
     selectedRadarDungId = dungId;
     if (typeof playSystemSound === 'function') playSystemSound('type');
 
     document.querySelectorAll('#dungeon-list-container .sonar-blip').forEach(el => {
         el.classList.toggle('selected-blip', el.getAttribute('data-dung-id') === dungId);
     });
-    updateSonarTerminalOnly();
+    updateSonarTerminalOnly(true);
 }
 
 function generateRadarBlips(forceReshuffle = false, triggeredByBeacon = false) {
@@ -2435,9 +2553,20 @@ function buildSonarTerminalHTML() {
     </div>`;
 }
 
-function updateSonarTerminalOnly() {
+function updateSonarTerminalOnly(animateSweep = false) {
     let slot = document.getElementById('sonar-terminal-slot');
-    if (slot) slot.innerHTML = buildSonarTerminalHTML();
+    if (!slot) return;
+    slot.innerHTML = buildSonarTerminalHTML();
+    if (animateSweep && !_isSonarReducedMotion()) {
+        slot.classList.remove('sl-sonar-term-sweep');
+        void slot.offsetWidth;
+        slot.classList.add('sl-sonar-term-sweep');
+        if (slot._slSweepTimer) clearTimeout(slot._slSweepTimer);
+        slot._slSweepTimer = setTimeout(() => {
+            slot.classList.remove('sl-sonar-term-sweep');
+            slot._slSweepTimer = null;
+        }, 300);
+    }
 }
 
 function renderBosses(hideBlipsForScan = false) {
@@ -2640,6 +2769,7 @@ function renderBosses(hideBlipsForScan = false) {
         }
         if (!hideBlipsForScan) updateSonarTerminalOnly();
     }
+    if (typeof window.syncSonarPhysicsLoop === 'function') window.syncSonarPhysicsLoop();
 }
 
 /* ==========================================================================

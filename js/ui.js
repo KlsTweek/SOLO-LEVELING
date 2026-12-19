@@ -573,6 +573,9 @@ window.triggerSealBreakFlash = function(targetEl) {
     fx.className = 'sl-seal-break-flash';
     host.appendChild(fx);
     setTimeout(() => { fx.remove(); }, 360);
+    if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+        window.SLFX.impactPulse(host, 'cyan');
+    }
 };
 
 let _lvlUpDismissTimer = null;
@@ -803,6 +806,9 @@ function switchTab(tab, idx, force = false) {
         activeTab.classList.remove('hidden');
         _restartClassAnim(activeTab, 'sl-tab-enter', 200);
     }
+    if (tab !== 'bosses' && typeof window.syncSonarPhysicsLoop === 'function') {
+        window.syncSonarPhysicsLoop();
+    }
 
     let navItems = document.querySelectorAll('.nav-item'); 
     if (navItems[idx]) navItems[idx].classList.add('active');
@@ -824,6 +830,7 @@ function switchTab(tab, idx, force = false) {
     } else if (tab === 'bosses') {
         let dc = document.getElementById('dungeon-list-container');
         if ((!dc || !dc.childElementCount) && typeof renderBosses === 'function') renderBosses();
+        if (typeof window.syncSonarPhysicsLoop === 'function') window.syncSonarPhysicsLoop();
     } else if (tab === 'gacha' && typeof renderShadowSanctuary === 'function') {
         renderShadowSanctuary();
         if (typeof enforceSanctuaryMonochrome === 'function') enforceSanctuaryMonochrome();

@@ -2761,6 +2761,8 @@ window.syncAnatomyPointerLines = function() {
         </defs>
     `;
 
+    let packetArrival = null;
+
     Object.keys(bodyTargets).forEach(slotKey => {
         const boxEl = document.getElementById('sl-anat-box-' + slotKey);
         const fb = fallbackBoxes[slotKey];
@@ -2784,7 +2786,7 @@ window.syncAnatomyPointerLines = function() {
 
         linesMarkup += `
             <circle cx="${startX.toFixed(1)}" cy="${startY.toFixed(1)}" r="2" fill="#e0f2fe"/>
-            <polyline points="${ptsStr}"
+            <polyline data-slot-line="${slotKey}" points="${ptsStr}"
                 fill="none" stroke="rgba(186,230,253,0.68)" stroke-width="1.15" marker-end="url(#sl-anat-arrow)"/>
         `;
 
@@ -2792,9 +2794,11 @@ window.syncAnatomyPointerLines = function() {
             const seg1 = Math.abs(elbowX - startX);
             const seg2 = Math.hypot(endX - elbowX, endY - startY);
             const beamLen = Math.max(40, seg1 + seg2);
+            const packetLen = Math.max(18, Math.min(34, beamLen * 0.34));
             linesMarkup += `
-                <polyline class="sl-anat-energy-beam" style="--beam-len:${beamLen.toFixed(1)}" points="${ptsStr}"/>
+                <polyline class="sl-anat-energy-beam sl-anat-packet" data-slot-beam="${slotKey}" style="--beam-len:${beamLen.toFixed(1)}; --packet-len:${packetLen.toFixed(1)};" points="${ptsStr}"/>
             `;
+            packetArrival = { endX, endY, stRect, slotKey };
         }
     });
 
@@ -2802,10 +2806,47 @@ window.syncAnatomyPointerLines = function() {
 
     if (window._pendingEquipFlashSlot) {
         window._pendingEquipFlashSlot = null;
-        bodyCenter.classList.remove('sl-anatomy-pulse');
-        void bodyCenter.offsetWidth;
-        bodyCenter.classList.add('sl-anatomy-pulse');
-        setTimeout(() => { bodyCenter.classList.remove('sl-anatomy-pulse'); }, 450);
+        if (window._anatArrivalTimer) {
+            clearTimeout(window._anatArrivalTimer);
+            window._anatArrivalTimer = null;
+        }
+        const reduced = (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function')
+            ? window.SLFX.prefersReducedMotion()
+            : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+        if (packetArrival && !reduced) {
+            const { endX, endY } = packetArrival;
+            window._anatArrivalTimer = setTimeout(() => {
+                window._anatArrivalTimer = null;
+                const liveStage = document.getElementById('sl-anatomy-stage');
+                const liveBody = document.getElementById('sl-anatomy-body-center');
+                if (!liveStage || !liveBody) return;
+
+                // Halo localizado exactamente en (endX, endY) sobre el cuerpo anatómico
+                const oldHalo = liveStage.querySelector('.sl-anat-local-halo');
+                if (oldHalo) oldHalo.remove();
+                const halo = document.createElement('div');
+                halo.className = 'sl-anat-local-halo';
+                halo.style.left = `${endX.toFixed(1)}px`;
+                halo.style.top = `${endY.toFixed(1)}px`;
+                liveStage.appendChild(halo);
+                setTimeout(() => { if (halo.parentNode) halo.remove(); }, 460);
+
+                // Pulso sutil + barrido vertical de escaneo cian sobre el maniquí
+                liveBody.classList.remove('sl-anatomy-pulse', 'sl-anatomy-scan-sweep');
+                void liveBody.offsetWidth;
+                liveBody.classList.add('sl-anatomy-pulse', 'sl-anatomy-scan-sweep');
+                if (liveBody._slScanTimer) clearTimeout(liveBody._slScanTimer);
+                liveBody._slScanTimer = setTimeout(() => {
+                    liveBody.classList.remove('sl-anatomy-pulse', 'sl-anatomy-scan-sweep');
+                    liveBody._slScanTimer = null;
+                }, 480);
+
+                if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+                    window.SLFX.impactPulse(halo, 'cyan');
+                }
+            }, 310);
+        }
     }
 };
 

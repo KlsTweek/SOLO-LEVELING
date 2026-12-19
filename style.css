@@ -1661,7 +1661,6 @@ body.stealth-camouflage-active .sl-anime-vitals-box {
     background: rgba(3, 10, 24, 0.94);
     border: 1.8px solid #7dd3fc;
     box-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
-    animation: blipPulse 2s ease-in-out infinite;
 }
 
 .sonar-blip.selected-blip {
@@ -6025,6 +6024,56 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     will-change: stroke-dashoffset, opacity;
 }
 
+@keyframes slAnatPacketTravel {
+    0% {
+        stroke-dashoffset: var(--packet-len, 28);
+        opacity: 0;
+    }
+    14% {
+        opacity: 1;
+    }
+    86% {
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: calc(var(--beam-len, 180) * -1);
+        opacity: 0;
+    }
+}
+
+.sl-anat-energy-beam.sl-anat-packet {
+    stroke: #ffffff;
+    stroke-width: 2.8;
+    filter: drop-shadow(0 0 6px #00e5ff);
+    stroke-dasharray: var(--packet-len, 28) var(--beam-len, 180);
+    stroke-dashoffset: var(--packet-len, 28);
+    animation: slAnatPacketTravel 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes slAnatLocalHalo {
+    0% {
+        transform: translate(-50%, -50%) scale(0.45);
+        opacity: 0.96;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(2.15);
+        opacity: 0;
+    }
+}
+
+.sl-anat-local-halo {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.8px solid #00e5ff;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(0, 229, 255, 0.25) 45%, transparent 72%);
+    pointer-events: none;
+    z-index: 6;
+    animation: slAnatLocalHalo 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
 @keyframes slAnatomyCenterPulse {
     0% {
         transform: scale(1);
@@ -6040,12 +6089,49 @@ body.ult-cinematic-playing .sonar-sweep-beam {
     }
 }
 
+@keyframes slAnatomyVerticalScan {
+    0% {
+        transform: translateY(-55%);
+        opacity: 0;
+    }
+    20% {
+        opacity: 0.92;
+    }
+    80% {
+        opacity: 0.72;
+    }
+    100% {
+        transform: translateY(55%);
+        opacity: 0;
+    }
+}
+
 .sl-anatomy-body-center {
     position: relative;
 }
 
 .sl-anatomy-body-center.sl-anatomy-pulse {
     animation: slAnatomyCenterPulse 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+}
+
+.sl-anatomy-body-center.sl-anatomy-scan-sweep::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 44%,
+        rgba(0, 229, 255, 0.28) 48%,
+        rgba(255, 255, 255, 0.75) 50%,
+        rgba(0, 229, 255, 0.28) 52%,
+        transparent 56%,
+        transparent 100%
+    );
+    animation: slAnatomyVerticalScan 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     will-change: transform, opacity;
 }
 
@@ -7201,6 +7287,294 @@ body.penalty-active #receptacle-guide-console {
 .sl-ghost-lead {
     background: rgba(255, 255, 255, 0.85);
 }
+
+/* ==========================================================================
+   ANIMACIONES INTELIGENTES — SONAR, ANATOMÍA, TRONO Y FLIP CARDS 3D
+   Solo propiedades GPU (transform, opacity, clip-path, stroke-dashoffset)
+   ========================================================================== */
+
+/* 1. Sonar: eco real sincronizado con el haz + retícula de fijación + barrido terminal */
+@keyframes radarEchoRing {
+    0% {
+        transform: translate(-50%, -50%) scale(0.95);
+        opacity: 0.92;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(2.25);
+        opacity: 0;
+    }
+}
+
+@keyframes radarEchoGlow {
+    0% {
+        opacity: 1;
+        filter: brightness(1.7);
+    }
+    24% {
+        opacity: 1;
+        filter: brightness(1.3);
+    }
+    100% {
+        opacity: 0.86;
+        filter: brightness(1);
+    }
+}
+
+.sonar-blip {
+    opacity: 0.86;
+}
+
+.sonar-blip.selected-blip {
+    opacity: 1;
+}
+
+.sonar-blip.locked-blip {
+    opacity: 0.44;
+}
+
+.sonar-blip::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 1.5px solid #00e5ff;
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+    z-index: -1;
+}
+
+.sonar-blip.red-gate-blip::before {
+    border-color: #ff2a55;
+}
+
+.sonar-blip.locked-blip::before {
+    border-color: #7dd3fc;
+}
+
+.sonar-blip.radar-echo-peak {
+    animation: radarEchoGlow 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: opacity, filter;
+}
+
+.sonar-blip.radar-echo-peak::before {
+    animation: radarEchoRing 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slSonarReticleLock {
+    0% {
+        transform: translate(-50%, -50%) scale(2.2) rotate(45deg);
+        opacity: 0;
+    }
+    30% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1.06) rotate(0deg);
+        opacity: 0;
+    }
+}
+
+.sl-sonar-reticle-lock {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+    z-index: 8;
+    background:
+        linear-gradient(#ffffff, #ffffff) left top / 9px 1.6px no-repeat,
+        linear-gradient(#ffffff, #ffffff) left top / 1.6px 9px no-repeat,
+        linear-gradient(#00e5ff, #00e5ff) right top / 9px 1.6px no-repeat,
+        linear-gradient(#00e5ff, #00e5ff) right top / 1.6px 9px no-repeat,
+        linear-gradient(#00e5ff, #00e5ff) left bottom / 9px 1.6px no-repeat,
+        linear-gradient(#00e5ff, #00e5ff) left bottom / 1.6px 9px no-repeat,
+        linear-gradient(#ffffff, #ffffff) right bottom / 9px 1.6px no-repeat,
+        linear-gradient(#ffffff, #ffffff) right bottom / 1.6px 9px no-repeat;
+    animation: slSonarReticleLock 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.sl-sonar-reticle-lock.is-red {
+    background:
+        linear-gradient(#ff2a55, #ff2a55) left top / 9px 1.6px no-repeat,
+        linear-gradient(#ff2a55, #ff2a55) left top / 1.6px 9px no-repeat,
+        linear-gradient(#ffffff, #ffffff) right top / 9px 1.6px no-repeat,
+        linear-gradient(#ffffff, #ffffff) right top / 1.6px 9px no-repeat,
+        linear-gradient(#ffffff, #ffffff) left bottom / 9px 1.6px no-repeat,
+        linear-gradient(#ffffff, #ffffff) left bottom / 1.6px 9px no-repeat,
+        linear-gradient(#ff2a55, #ff2a55) right bottom / 9px 1.6px no-repeat,
+        linear-gradient(#ff2a55, #ff2a55) right bottom / 1.6px 9px no-repeat;
+}
+
+@keyframes slSonarTermReveal {
+    0% {
+        clip-path: inset(0 0 100% 0);
+        opacity: 0.35;
+    }
+    100% {
+        clip-path: inset(0 0 0% 0);
+        opacity: 1;
+    }
+}
+
+@keyframes slSonarTermLine {
+    0% {
+        transform: translateY(-52%);
+        opacity: 0.95;
+    }
+    100% {
+        transform: translateY(52%);
+        opacity: 0;
+    }
+}
+
+#sonar-terminal-slot {
+    position: relative;
+}
+
+#sonar-terminal-slot.sl-sonar-term-sweep {
+    animation: slSonarTermReveal 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: clip-path, opacity;
+}
+
+#sonar-terminal-slot.sl-sonar-term-sweep::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        transparent 45%,
+        rgba(0, 229, 255, 0.28) 49%,
+        rgba(255, 255, 255, 0.65) 50%,
+        rgba(0, 229, 255, 0.28) 51%,
+        transparent 55%,
+        transparent 100%
+    );
+    animation: slSonarTermLine 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+/* 3. Santuario: elipse de sombra + motas ascendentes al emerger en el Trono */
+@keyframes slThronePoolExpand {
+    0% {
+        transform: translateX(-50%) scale(0.25, 0.2);
+        opacity: 0;
+    }
+    30% {
+        transform: translateX(-50%) scale(1.08, 1);
+        opacity: 0.92;
+    }
+    78% {
+        transform: translateX(-50%) scale(1, 0.95);
+        opacity: 0.62;
+    }
+    100% {
+        transform: translateX(-50%) scale(0.85, 0.75);
+        opacity: 0;
+    }
+}
+
+.sl-throne-shadow-pool {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    width: 170px;
+    height: 34px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(ellipse at center, rgba(2, 6, 17, 0.96) 0%, rgba(168, 85, 247, 0.42) 48%, rgba(0, 229, 255, 0.38) 68%, transparent 80%);
+    animation: slThronePoolExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.sl-throne-mana-mote {
+    position: absolute;
+    bottom: 14px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #a855f7;
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.85);
+    pointer-events: none;
+    z-index: 5;
+    will-change: transform, opacity;
+}
+
+.sl-throne-mana-mote.is-cyan {
+    background: #00e5ff;
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.85);
+}
+
+/* Reflejo diagonal de cristal (specular sheen) al voltear tarjeta 3D */
+@keyframes slCmdGlassSheen {
+    0% {
+        transform: translate3d(-125%, 0, 0) skewX(-22deg);
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.78;
+    }
+    100% {
+        transform: translate3d(145%, 0, 0) skewX(-22deg);
+        opacity: 0;
+    }
+}
+
+.sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-front::before,
+.sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-back::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        transparent 34%,
+        rgba(125, 211, 252, 0.18) 44%,
+        rgba(255, 255, 255, 0.42) 50%,
+        rgba(0, 229, 255, 0.2) 56%,
+        transparent 66%,
+        transparent 100%
+    );
+    animation: slCmdGlassSheen 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+    will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sonar-blip.radar-echo-peak,
+    .sonar-blip.radar-echo-peak::before,
+    .sl-sonar-reticle-lock,
+    #sonar-terminal-slot.sl-sonar-term-sweep,
+    #sonar-terminal-slot.sl-sonar-term-sweep::after,
+    .sl-anat-energy-beam.sl-anat-packet,
+    .sl-anat-local-halo,
+    .sl-anatomy-body-center.sl-anatomy-scan-sweep::before,
+    .sl-throne-shadow-pool,
+    .sl-throne-mana-mote,
+    .sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-front::before,
+    .sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-back::before {
+        animation: none !important;
+        transition: none !important;
+    }
+    .sl-sonar-reticle-lock,
+    .sl-anat-local-halo,
+    .sl-throne-shadow-pool,
+    .sl-throne-mana-mote {
+        display: none !important;
+    }
+}
+
 
 
 

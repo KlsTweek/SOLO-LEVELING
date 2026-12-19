@@ -298,6 +298,9 @@ function recallAllShadows() {
 }
 
 function selectShowcaseCommander(cmdId) {
+    if (currentShowcaseCmd !== cmdId) {
+        window._pendingThroneEmerge = cmdId;
+    }
     currentShowcaseCmd = cmdId;
     renderShadowSanctuary();
 }
@@ -1739,10 +1742,14 @@ window.toggleCommanderCardInspect = function(cmdId) {
     requestAnimationFrame(() => {
         let cardEl = document.querySelector(`.sl-cmd-portrait-card[data-cmd-card="${cmdId}"]`);
         if (cardEl) {
-            cardEl.classList.remove('sl-cmd-edge-scan');
+            cardEl.classList.remove('sl-cmd-edge-scan', 'sl-cmd-sheen-sweep');
             void cardEl.offsetWidth;
-            cardEl.classList.add('sl-cmd-edge-scan');
-            setTimeout(() => { cardEl.classList.remove('sl-cmd-edge-scan'); }, 420);
+            cardEl.classList.add('sl-cmd-edge-scan', 'sl-cmd-sheen-sweep');
+            if (cardEl._slSheenTimer) clearTimeout(cardEl._slSheenTimer);
+            cardEl._slSheenTimer = setTimeout(() => {
+                cardEl.classList.remove('sl-cmd-edge-scan', 'sl-cmd-sheen-sweep');
+                cardEl._slSheenTimer = null;
+            }, 820);
         }
     });
 };
@@ -1940,7 +1947,77 @@ function renderShadowSanctuary() {
                         <button class="btn btn-blue" style="flex:1; padding:8px; font-size:0.76em;" onclick="toggleEquipCommander('${activeCmdId}')">GUARDAR EN SOMBRA</button>
                     </div>
                 </div>`);
+
+            const shouldEmerge = (window._pendingThroneEmerge === activeCmdId) ||
+                (window._lastThroneCmdId && window._lastThroneCmdId !== activeCmdId);
+            window._lastThroneCmdId = activeCmdId;
+            if (shouldEmerge) {
+                window._pendingThroneEmerge = null;
+                requestAnimationFrame(() => {
+                    const stg = document.getElementById('throne-cmd-stage');
+                    if (stg && !document.hidden) {
+                        const reduced = (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function')
+                            ? window.SLFX.prefersReducedMotion()
+                            : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                        if (!reduced) {
+                            stg.querySelectorAll('.sl-throne-shadow-pool, .sl-throne-mana-mote').forEach(n => n.remove());
+
+                            const pool = document.createElement('div');
+                            pool.className = 'sl-throne-shadow-pool';
+                            stg.appendChild(pool);
+                            setTimeout(() => { if (pool.parentNode) pool.remove(); }, 760);
+
+                            const svgEl = stg.querySelector('svg');
+                            if (svgEl && typeof svgEl.animate === 'function') {
+                                svgEl.animate([
+                                    { clipPath: 'inset(100% 0 0 0)', transform: 'translate3d(0, 18px, 0)', opacity: 0.45 },
+                                    { clipPath: 'inset(18% 0 0 0)', transform: 'translate3d(0, 5px, 0)', opacity: 0.96, offset: 0.68 },
+                                    { clipPath: 'inset(0% 0 0 0)', transform: 'translate3d(0, 0, 0)', opacity: 1 }
+                                ], {
+                                    duration: 460,
+                                    delay: 75,
+                                    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                                    fill: 'both'
+                                }).onfinish = () => {
+                                    svgEl.style.clipPath = '';
+                                    svgEl.style.transform = '';
+                                    svgEl.style.opacity = '';
+                                };
+                            }
+
+                            const moteCount = 7;
+                            for (let mi = 0; mi < moteCount; mi++) {
+                                const mote = document.createElement('span');
+                                mote.className = 'sl-throne-mana-mote' + (mi % 2 === 1 ? ' is-cyan' : '');
+                                const leftPct = 22 + ((mi / (moteCount - 1)) * 56) + ((mi % 2 === 0 ? -3 : 3));
+                                const driftX = ((mi % 3) - 1) * 14;
+                                const riseY = -(70 + (mi % 4) * 28);
+                                const dur = 520 + (mi % 3) * 110;
+                                const delay = mi * 40;
+                                mote.style.left = `${leftPct.toFixed(1)}%`;
+                                stg.appendChild(mote);
+                                if (typeof mote.animate === 'function') {
+                                    const mAnim = mote.animate([
+                                        { transform: 'translate3d(0, 0, 0) scale(0.4)', opacity: 0 },
+                                        { transform: `translate3d(${(driftX * 0.4).toFixed(1)}px, ${(riseY * 0.4).toFixed(1)}px, 0) scale(1.1)`, opacity: 0.95, offset: 0.35 },
+                                        { transform: `translate3d(${driftX}px, ${riseY}px, 0) scale(0.25)`, opacity: 0 }
+                                    ], {
+                                        duration: dur,
+                                        delay: delay,
+                                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                                        fill: 'forwards'
+                                    });
+                                    mAnim.onfinish = () => { if (mote.parentNode) mote.remove(); };
+                                    mAnim.oncancel = () => { if (mote.parentNode) mote.remove(); };
+                                }
+                                setTimeout(() => { if (mote.parentNode) mote.remove(); }, dur + delay + 140);
+                            }
+                        }
+                    }
+                });
+            }
         } else {
+            window._lastThroneCmdId = null;
             altarEl.classList.add('resting-compact');
             let firstUnlockedCmd = Object.keys(COMMANDERS_META).find(k => p.shadowArmy[k] && p.shadowArmy[k].unlocked);
             let surgeBtnHtml = firstUnlockedCmd
@@ -2615,6 +2692,7 @@ function toggleEquipCommander(cmdId) {
         p.equippedShadows.push(cmdId);
         st.active = true;
         currentShowcaseCmd = cmdId;
+        window._pendingThroneEmerge = cmdId;
         systemNotify(`🗣️ ¡SURGE! [${COMMANDERS_META[cmdId].name}] se ha desplegado (-${COMMANDERS_META[cmdId].mpDrain} MP/min).`, "purple");
     }
 
@@ -2970,6 +3048,13 @@ function castCommanderActive(cmdId) {
     }
 
     p.sovereignCritDiscount = false;
+
+    if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+        let throneEl = document.getElementById('throne-cmd-stage');
+        let cardEl = document.querySelector(`.sl-cmd-portrait-card[data-cmd-card="${cmdId}"]`);
+        let pulseTarget = (throneEl && throneEl.getBoundingClientRect().width > 0) ? throneEl : cardEl;
+        if (pulseTarget) window.SLFX.impactPulse(pulseTarget, 'purple');
+    }
 
     consumeMPFast(cost, () => {
         playCommanderUltCinematic(cmdId, () => {
