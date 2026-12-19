@@ -47,6 +47,10 @@ window.incrementHydrationGlass = function() {
     p.sp = Math.min(100, (p.sp || 0) + 2);
     if (typeof playSystemSound === 'function') playSystemSound('check');
 
+    let hydSrcEl = document.getElementById('btn-hydration-glass')
+        || document.querySelector('[data-mission-row="m_hydration"] .sl-goal-check-box');
+    let hydSrcRect = hydSrcEl ? hydSrcEl.getBoundingClientRect() : null;
+
     let isFinished = (p.hydrationGlasses >= 8);
     if (isFinished) {
         if (!p.completedToday) p.completedToday = [];
@@ -64,6 +68,7 @@ window.incrementHydrationGlass = function() {
             p.missionTimestampsToday = {};
         }
         p.missionTimestampsToday['m_hydration'] = Date.now();
+        window._justCompletedMissionId = 'm_hydration';
         systemNotify("[RECARGA BIOLÓGICA COMPLETADA: 8/8 VASOS]: +25 XP, +0.05 STR y +25 MP asimilados.", "gold");
     }
 
@@ -83,6 +88,29 @@ window.incrementHydrationGlass = function() {
     } else {
         renderRoutine();
     }
+
+    if (window.SLFX) {
+        let pulseBracket = document.getElementById('mission-live-timer-m_hydration');
+        if (pulseBracket && typeof window.SLFX.impactPulse === 'function') {
+            window.SLFX.impactPulse(pulseBracket, 'cyan');
+        }
+        if (hydSrcRect && (hydSrcRect.width || hydSrcRect.height) && typeof window.SLFX.spawnEnergyShards === 'function') {
+            let anchor = document.createElement('div');
+            anchor.style.cssText = `position:fixed;left:${(hydSrcRect.left + hydSrcRect.width * 0.5).toFixed(1)}px;top:${(hydSrcRect.top + hydSrcRect.height * 0.5).toFixed(1)}px;width:2px;height:2px;pointer-events:none;opacity:0;z-index:-1;`;
+            document.body.appendChild(anchor);
+            let fatEl = document.getElementById('sl-fatigue-widget');
+            window.SLFX.spawnEnergyShards(anchor, '#hp-bar', {
+                count: 1, color: 'ice', duration: 480,
+                onArrive: () => window.SLFX.impactPulse('#hp-bar', 'cyan')
+            });
+            window.SLFX.spawnEnergyShards(anchor, fatEl || '#hp-bar', {
+                count: 1, color: 'cyan', duration: 540,
+                onArrive: () => { if (fatEl) window.SLFX.impactPulse(fatEl, 'cyan'); }
+            });
+            if (anchor.parentNode) anchor.parentNode.removeChild(anchor);
+        }
+    }
+
     if (typeof completeOnboardingStep === 'function') {
         completeOnboardingStep('first_directive');
     }
@@ -417,7 +445,30 @@ function getTelemetryAverageMins(missionId, fallbackMins = 30) {
 }
 
 window.toggleMissionCardSelect = function(id) {
-    selectedRoutineMissionId = (selectedRoutineMissionId === id) ? null : id;
+    let prevId = selectedRoutineMissionId;
+    let nextId = (prevId === id) ? null : id;
+
+    if (nextId === null && prevId) {
+        selectedRoutineMissionId = null;
+        window._animateOpenMissionDrawerId = null;
+        let openRow = document.querySelector(`#routine-container [data-mission-row="${prevId}"]`);
+        let openDrawer = openRow ? openRow.querySelector('.sl-goal-drawer') : null;
+        if (openRow) openRow.classList.remove('active-goal-row');
+        if (openDrawer && window.SLFX && typeof window.SLFX.smoothToggleDrawer === 'function') {
+            window.SLFX.smoothToggleDrawer(openDrawer, false, {
+                duration: 220,
+                onComplete: () => {
+                    if (selectedRoutineMissionId === null) renderRoutine();
+                }
+            });
+            return;
+        }
+        renderRoutine();
+        return;
+    }
+
+    selectedRoutineMissionId = nextId;
+    window._animateOpenMissionDrawerId = nextId;
     renderRoutine();
 };
 
@@ -505,7 +556,7 @@ function renderRoutine() {
     if (p.hp <= 15 && p.emergencySurvivalDay !== currentDayStr) {
         let emSelected = (selectedRoutineMissionId === 'emergency_survival');
         rowsHtml += `
-        <div class="sl-goal-row-item ${emSelected ? 'active-goal-row' : ''}" onclick="toggleMissionCardSelect('emergency_survival')">
+        <div class="sl-goal-row-item ${emSelected ? 'active-goal-row' : ''}" data-mission-row="emergency_survival" onclick="toggleMissionCardSelect('emergency_survival')">
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name" style="color:#fda4af !important;">[EMERGENCIA: SIGNOS VITALES CRÍTICOS]</span>
                 <div class="sl-goal-right">
@@ -527,7 +578,7 @@ function renderRoutine() {
         let wuMins = wuStarted ? Math.min(5, Math.max(0, Math.floor((Date.now() - p.returnWarmup.startedAt) / 60000))) : 0;
         let wuReady = wuStarted && ((Date.now() - p.returnWarmup.startedAt) >= 5 * 60000);
         rowsHtml += `
-        <div class="sl-goal-row-item ${wuSelected ? 'active-goal-row' : ''} ${wuStarted ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('return_warmup')">
+        <div class="sl-goal-row-item ${wuSelected ? 'active-goal-row' : ''} ${wuStarted ? 'is-running-row' : ''}" data-mission-row="return_warmup" onclick="toggleMissionCardSelect('return_warmup')">
             ${wuStarted ? '<span class="sl-active-mission-dot"></span>' : ''}
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name" style="color:#7dd3fc !important;">[OPCIONAL] Calentamiento de Retorno</span>
@@ -550,7 +601,7 @@ function renderRoutine() {
     if (p.activeEvent) {
         let evSelected = (selectedRoutineMissionId === 'daily_anomaly');
         rowsHtml += `
-        <div class="sl-goal-row-item ${evSelected ? 'active-goal-row' : ''}" onclick="toggleMissionCardSelect('daily_anomaly')">
+        <div class="sl-goal-row-item ${evSelected ? 'active-goal-row' : ''}" data-mission-row="daily_anomaly" onclick="toggleMissionCardSelect('daily_anomaly')">
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name">${p.activeEvent.title || 'Incursión Sorpresa'}</span>
                 <div class="sl-goal-right">
@@ -571,7 +622,7 @@ function renderRoutine() {
     let studyBoxClass = studyDone ? 'checked-green' : '';
     let studyBoxIcon  = studyDone ? svgCheckGreen : '';
     rowsHtml += `
-    <div class="sl-goal-row-item ${studySelected ? 'active-goal-row' : ''} ${studyDone ? 'goal-row-completed' : ''}" onclick="toggleMissionCardSelect('study_focus')">
+    <div class="sl-goal-row-item ${studySelected ? 'active-goal-row' : ''} ${studyDone ? 'goal-row-completed' : ''}" data-mission-row="study_focus" onclick="toggleMissionCardSelect('study_focus')">
         <div class="sl-goal-main-line">
             <span class="sl-goal-name">Repaso Cognitivo</span>
             <div class="sl-goal-right">
@@ -669,7 +720,7 @@ function renderRoutine() {
         let activePulseIndicator = isActive ? `<span class="sl-active-mission-dot"></span>` : '';
 
         rowsHtml += `
-        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isJustDone ? 'sl-goal-row-sweep' : ''} ${isFailed ? 'goal-row-failed' : ''} ${isActive ? 'is-running-row' : ''}" onclick="toggleMissionCardSelect('${m.id}')">
+        <div class="sl-goal-row-item ${isSelected ? 'active-goal-row' : ''} ${isDone ? 'goal-row-completed' : ''} ${isJustDone ? 'sl-goal-row-sweep sl-goal-row-just-done' : ''} ${isFailed ? 'goal-row-failed' : ''} ${isActive ? 'is-running-row' : ''}" data-mission-row="${m.id}" onclick="toggleMissionCardSelect('${m.id}')">
             ${activePulseIndicator}
             <div class="sl-goal-main-line">
                 <span class="sl-goal-name">${m.title}</span>
@@ -775,6 +826,15 @@ function renderRoutine() {
         </div>
         <div class="sl-mech-rail bottom"></div>
     </div>`;
+
+    if (window._animateOpenMissionDrawerId) {
+        let openId = window._animateOpenMissionDrawerId;
+        window._animateOpenMissionDrawerId = null;
+        let openDrawer = routContainer.querySelector(`[data-mission-row="${openId}"] .sl-goal-drawer`);
+        if (openDrawer && window.SLFX && typeof window.SLFX.smoothToggleDrawer === 'function') {
+            window.SLFX.smoothToggleDrawer(openDrawer, true, { duration: 260 });
+        }
+    }
 }
 
 
@@ -3168,6 +3228,39 @@ function syncDailyGoalFooterStatus() {
     if (footerEl.getAttribute('data-sync-state') !== syncKey) {
         footerEl.setAttribute('data-sync-state', syncKey);
         footerEl.innerHTML = nextHTML;
+    }
+
+    if ((rewardPending || allRankSCompleted) && window._daily100FxPlayedDay !== currentDayStr) {
+        window._daily100FxPlayedDay = currentDayStr;
+        const reduced = (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function')
+            ? window.SLFX.prefersReducedMotion()
+            : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (!reduced && !document.hidden) {
+            const frameOuter = footerEl.closest('.sl-goal-frame-outer');
+            if (frameOuter) {
+                const rails = frameOuter.querySelectorAll('.sl-mech-rail');
+                rails.forEach(rail => {
+                    rail.classList.remove('sl-mech-rail-sweep');
+                    void rail.offsetWidth;
+                    rail.classList.add('sl-mech-rail-sweep');
+                    if (rail._slRailTimer) clearTimeout(rail._slRailTimer);
+                    rail._slRailTimer = setTimeout(() => {
+                        rail.classList.remove('sl-mech-rail-sweep');
+                        rail._slRailTimer = null;
+                    }, 820);
+                });
+            }
+            const sealBox = footerEl.querySelector('.sl-anime-outer-check-frame .sl-goal-check-box');
+            if (sealBox) {
+                sealBox.classList.remove('sl-daily-seal-burst');
+                void sealBox.offsetWidth;
+                sealBox.classList.add('sl-daily-seal-burst');
+                setTimeout(() => sealBox.classList.remove('sl-daily-seal-burst'), 700);
+                if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+                    window.SLFX.impactPulse(sealBox, 'white');
+                }
+            }
+        }
     }
 }
 

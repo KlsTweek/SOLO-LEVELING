@@ -821,6 +821,285 @@
         return state;
     }
 
+    /* ------------------------------------------------------------------
+       6. FONDO AMBIENTAL INTELIGENTE (#sl-ambient-canvas)
+       Máx. 22 partículas sutiles adaptadas al estado real del Cazador.
+       Se detiene por completo con document.hidden o prefers-reduced-motion.
+       ------------------------------------------------------------------ */
+    const AMBIENT_MAX_PARTICLES = 22;
+    const AMBIENT_MOODS = {
+        calm: {
+            count: 18,
+            speedMin: 0.14,
+            speedMax: 0.34,
+            streak: false,
+            primary: [125, 211, 252],
+            accent: [0, 229, 255],
+            accentChance: 0.28,
+            alphaBase: 0.08,
+            alphaSpan: 0.12
+        },
+        focus: {
+            count: 20,
+            speedMin: 0.42,
+            speedMax: 0.78,
+            streak: true,
+            primary: [125, 211, 252],
+            accent: [0, 229, 255],
+            accentChance: 0.45,
+            alphaBase: 0.09,
+            alphaSpan: 0.15
+        },
+        shadow: {
+            count: 20,
+            speedMin: 0.16,
+            speedMax: 0.42,
+            streak: false,
+            primary: [125, 211, 252],
+            accent: [168, 85, 247],
+            accentChance: 0.58,
+            alphaBase: 0.08,
+            alphaSpan: 0.16
+        },
+        danger: {
+            count: 22,
+            speedMin: 0.36,
+            speedMax: 0.85,
+            streak: false,
+            primary: [125, 211, 252],
+            accent: [255, 42, 85],
+            accentChance: 0.46,
+            alphaBase: 0.08,
+            alphaSpan: 0.19
+        }
+    };
+
+    const _ambient = {
+        canvas: null,
+        ctx: null,
+        w: 0,
+        h: 0,
+        rafId: null,
+        particles: [],
+        mood: 'calm',
+        lastMoodAt: 0,
+        lastFrameAt: 0,
+        resizeTimer: null
+    };
+
+    function _detectAmbientMood() {
+        const player = (typeof p !== 'undefined' && p) ? p : null;
+        if (!player) return 'calm';
+
+        const now = Date.now();
+        const maxHP = (typeof calculateHunterMaxHP === 'function')
+            ? Math.max(1, calculateHunterMaxHP())
+            : ((typeof global.calculateHunterMaxHP === 'function') ? Math.max(1, global.calculateHunterMaxHP()) : 100);
+        const hp = Number.isFinite(player.hp) ? player.hp : maxHP;
+        const sp = Number.isFinite(player.sp) ? player.sp : 100;
+        const fatigue = 100 - sp;
+
+        // 1. Alerta: Fatiga >= 80, Tenacidad (HP <= 30%), penalización o desangrado nocturno
+        const nightBleed = Boolean(
+            player.penaltyActive ||
+            (global._nightBleedMpPerMin && global._nightBleedMpPerMin > 0)
+        );
+        if (nightBleed || fatigue >= 80 || (hp > 0 && hp <= maxHP * 0.30)) {
+            return 'danger';
+        }
+
+        // 2. Sombra Activa / Sigilo
+        const stealthOn = Boolean(player.stealthModeUntil && now < player.stealthModeUntil);
+        const shadowOn = Array.isArray(player.equippedShadows) && player.equippedShadows.length > 0;
+        if (stealthOn || shadowOn) {
+            return 'shadow';
+        }
+
+        // 3. Modo Enfoque / Misión o Pomodoro activo
+        const studyOn = Boolean(player.activeStudySession);
+        const dungeonOn = Boolean(typeof activeDungeon !== 'undefined' && activeDungeon);
+        const missionOn = Boolean(player.activeMissions && Object.keys(player.activeMissions).length > 0);
+        if (studyOn || dungeonOn || missionOn) {
+            return 'focus';
+        }
+
+        return 'calm';
+    }
+
+    function _spawnAmbientParticle(moodKey, randomY) {
+        const cfg = AMBIENT_MOODS[moodKey] || AMBIENT_MOODS.calm;
+        const isAccent = Math.random() < cfg.accentChance;
+        const isBottomDanger = (moodKey === 'danger' && isAccent);
+        const x = Math.random() * _ambient.w;
+        const y = isBottomDanger
+            ? (_ambient.h * (0.64 + Math.random() * 0.38))
+            : (randomY ? Math.random() * _ambient.h : (_ambient.h + 8 + Math.random() * 24));
+        const speed = cfg.speedMin + Math.random() * (cfg.speedMax - cfg.speedMin);
+        const driftBase = moodKey === 'focus' ? 0.04 : (moodKey === 'danger' ? 0.24 : 0.14);
+
+        return {
+            x,
+            y,
+            vy: -speed,
+            vx: (Math.random() - 0.5) * driftBase,
+            size: isAccent && moodKey === 'shadow' ? (1.2 + Math.random() * 1.4) : (0.9 + Math.random() * 1.25),
+            streakLen: cfg.streak ? (6 + Math.random() * 9) : 0,
+            alpha: cfg.alphaBase + Math.random() * cfg.alphaSpan,
+            phase: Math.random() * Math.PI * 2,
+            rgb: isAccent ? cfg.accent : cfg.primary,
+            isBottomDanger
+        };
+    }
+
+    function _resizeAmbientCanvas() {
+        const c = _ambient.canvas;
+        if (!c) return;
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+        const w = Math.max(1, window.innerWidth || 360);
+        const h = Math.max(1, window.innerHeight || 640);
+        _ambient.w = w;
+        _ambient.h = h;
+        c.width = Math.floor(w * dpr);
+        c.height = Math.floor(h * dpr);
+        if (_ambient.ctx) {
+            _ambient.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+    }
+
+    function _ensureAmbientParticles(moodKey) {
+        const cfg = AMBIENT_MOODS[moodKey] || AMBIENT_MOODS.calm;
+        const targetCount = Math.min(AMBIENT_MAX_PARTICLES, cfg.count);
+        while (_ambient.particles.length < targetCount) {
+            _ambient.particles.push(_spawnAmbientParticle(moodKey, true));
+        }
+        if (_ambient.particles.length > targetCount) {
+            _ambient.particles.length = targetCount;
+        }
+    }
+
+    function _clearAmbientCanvas() {
+        if (_ambient.ctx && _ambient.w && _ambient.h) {
+            _ambient.ctx.clearRect(0, 0, _ambient.w, _ambient.h);
+        }
+    }
+
+    function _ambientFrame(now) {
+        if (document.hidden || _prefersReducedMotion() || !_ambient.canvas || !_ambient.ctx) {
+            _ambient.rafId = null;
+            _ambient.lastFrameAt = 0;
+            if (_prefersReducedMotion()) _clearAmbientCanvas();
+            return;
+        }
+
+        // Límite suave ~30 FPS para consumir casi cero batería en Android
+        if (_ambient.lastFrameAt && (now - _ambient.lastFrameAt) < 30) {
+            _ambient.rafId = requestAnimationFrame(_ambientFrame);
+            return;
+        }
+        const dt = _ambient.lastFrameAt ? Math.min(2.4, (now - _ambient.lastFrameAt) / 16.67) : 1;
+        _ambient.lastFrameAt = now;
+
+        if (!now || (now - _ambient.lastMoodAt) > 1500) {
+            _ambient.lastMoodAt = now;
+            const nextMood = _detectAmbientMood();
+            if (nextMood !== _ambient.mood) {
+                _ambient.mood = nextMood;
+                _ambient.particles = [];
+                _ensureAmbientParticles(nextMood);
+            }
+        }
+
+        const ctx = _ambient.ctx;
+        const w = _ambient.w;
+        const h = _ambient.h;
+        ctx.clearRect(0, 0, w, h);
+
+        const mood = _ambient.mood;
+        for (let i = 0; i < _ambient.particles.length; i++) {
+            const pt = _ambient.particles[i];
+            pt.y += pt.vy * dt;
+            pt.x += (pt.vx + (mood === 'focus' ? 0 : Math.sin(now * 0.0008 + pt.phase) * 0.05)) * dt;
+
+            const topLimit = pt.isBottomDanger ? (h * 0.56) : -16;
+            if (pt.y < topLimit || pt.x < -12 || pt.x > w + 12) {
+                _ambient.particles[i] = _spawnAmbientParticle(mood, false);
+                continue;
+            }
+
+            let pulseAlpha = pt.alpha * (0.78 + 0.22 * Math.sin(now * 0.002 + pt.phase));
+            if (pt.isBottomDanger) {
+                const edgeFade = Math.max(0, Math.min(1, (pt.y - h * 0.56) / (h * 0.22)));
+                pulseAlpha *= edgeFade;
+            }
+
+            ctx.fillStyle = `rgba(${pt.rgb[0]}, ${pt.rgb[1]}, ${pt.rgb[2]}, ${pulseAlpha.toFixed(3)})`;
+            if (pt.streakLen > 0) {
+                ctx.fillRect(pt.x, pt.y, Math.max(0.9, pt.size * 0.72), pt.streakLen);
+            } else {
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        _ambient.rafId = requestAnimationFrame(_ambientFrame);
+    }
+
+    function syncAmbientState(forceMoodRefresh) {
+        if (!_ambient.canvas) {
+            const c = document.getElementById('sl-ambient-canvas');
+            if (!c || typeof c.getContext !== 'function') return;
+            _ambient.canvas = c;
+            _ambient.ctx = c.getContext('2d', { alpha: true });
+            _resizeAmbientCanvas();
+        }
+        if (forceMoodRefresh) {
+            const m = _detectAmbientMood();
+            if (m !== _ambient.mood || _ambient.particles.length === 0) {
+                _ambient.mood = m;
+                _ambient.particles = [];
+            }
+            _ambient.lastMoodAt = performance.now();
+        }
+        if (document.hidden || _prefersReducedMotion()) {
+            if (_ambient.rafId !== null) {
+                cancelAnimationFrame(_ambient.rafId);
+                _ambient.rafId = null;
+            }
+            _ambient.lastFrameAt = 0;
+            if (_prefersReducedMotion()) _clearAmbientCanvas();
+            return;
+        }
+        _ensureAmbientParticles(_ambient.mood);
+        if (_ambient.rafId === null) {
+            _ambient.lastFrameAt = 0;
+            _ambient.rafId = requestAnimationFrame(_ambientFrame);
+        }
+    }
+
+    function _initAmbientSystem() {
+        syncAmbientState(true);
+        document.addEventListener('visibilitychange', () => syncAmbientState(false));
+        window.addEventListener('resize', () => {
+            if (_ambient.resizeTimer) clearTimeout(_ambient.resizeTimer);
+            _ambient.resizeTimer = setTimeout(() => {
+                _resizeAmbientCanvas();
+                syncAmbientState(false);
+            }, 140);
+        }, { passive: true });
+        if (_reducedMotionMq && typeof _reducedMotionMq.addEventListener === 'function') {
+            _reducedMotionMq.addEventListener('change', () => syncAmbientState(true));
+        }
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', _initAmbientSystem, { once: true });
+        } else {
+            _initAmbientSystem();
+        }
+    }
+
     global.SLFX = {
         PALETTE,
         spawnEnergyShards,
@@ -828,6 +1107,7 @@
         screenMicroShake,
         smoothToggleDrawer,
         bindGhostBar,
+        syncAmbientState,
         prefersReducedMotion: _prefersReducedMotion
     };
 })(window);

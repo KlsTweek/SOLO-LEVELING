@@ -6348,12 +6348,29 @@ body.ult-cinematic-playing .sonar-sweep-beam {
 .sl-check-draw {
     stroke-dasharray: 30;
     stroke-dashoffset: 30;
-    animation: slCheckStrokeDraw 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slCheckStrokeDraw 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     will-change: stroke-dashoffset, opacity;
+}
+
+@keyframes slGoalRowSettle {
+    0% {
+        opacity: 1;
+    }
+    58% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0.62;
+    }
 }
 
 .sl-goal-row-item {
     position: relative;
+}
+
+.sl-goal-row-item.sl-goal-row-just-done {
+    animation: slGoalRowSettle 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: opacity;
 }
 
 .sl-goal-row-item.sl-goal-row-sweep {
@@ -6373,14 +6390,17 @@ body.ult-cinematic-playing .sonar-sweep-beam {
 @keyframes slStatValPulse {
     0% {
         transform: scale(1);
+        color: #ffffff;
         opacity: 1;
     }
     35% {
-        transform: scale(1.24);
+        transform: scale(1.26);
+        color: #00e5ff;
         opacity: 1;
     }
     100% {
         transform: scale(1);
+        color: #7dd3fc;
         opacity: 1;
     }
 }
@@ -6388,7 +6408,8 @@ body.ult-cinematic-playing .sonar-sweep-beam {
 .sl-stat-val-pulse {
     display: inline-block;
     color: #00e5ff !important;
-    animation: slStatValPulse 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.85), 0 0 14px rgba(0, 229, 255, 0.75);
+    animation: slStatValPulse 0.36s cubic-bezier(0.16, 1, 0.3, 1);
     will-change: transform, opacity;
 }
 
@@ -7563,16 +7584,96 @@ body.penalty-active #receptacle-guide-console {
     .sl-throne-shadow-pool,
     .sl-throne-mana-mote,
     .sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-front::before,
-    .sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-back::before {
+    .sl-cmd-portrait-card.sl-cmd-sheen-sweep .sl-cmd-face-back::before,
+    .sl-goal-row-item.sl-goal-row-just-done,
+    .sl-mech-rail.sl-mech-rail-sweep::before,
+    .sl-daily-seal-burst {
         animation: none !important;
         transition: none !important;
     }
+    #sl-ambient-canvas,
     .sl-sonar-reticle-lock,
     .sl-anat-local-halo,
     .sl-throne-shadow-pool,
     .sl-throne-mana-mote {
         display: none !important;
     }
+}
+
+/* ==========================================================================
+   ANIMACIONES ADAPTATIVAS — AMBIENT CANVAS, 100% DIARIA Y ATRIBUTOS
+   ========================================================================== */
+#sl-ambient-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.container {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes slMechRailSweep {
+    0% {
+        transform: translateX(-110%);
+        opacity: 0;
+    }
+    20% {
+        opacity: 1;
+    }
+    80% {
+        opacity: 0.95;
+    }
+    100% {
+        transform: translateX(110%);
+        opacity: 0;
+    }
+}
+
+.sl-mech-rail.sl-mech-rail-sweep {
+    overflow: hidden;
+}
+
+.sl-mech-rail.sl-mech-rail-sweep::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 229, 255, 0.35) 30%,
+        #ffffff 50%,
+        rgba(125, 211, 252, 0.45) 70%,
+        transparent 100%
+    );
+    animation: slMechRailSweep 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slDailySealBurst {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    35% {
+        transform: scale(1.28);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.sl-daily-seal-burst {
+    animation: slDailySealBurst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    will-change: transform, opacity;
 }
 
 

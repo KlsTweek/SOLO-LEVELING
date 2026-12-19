@@ -873,6 +873,9 @@ window.allocateStatPoint = function(statKey) {
     let avail = Math.floor(p.statPoints || 0);
     if (avail <= 0) return;
 
+    let btnBefore = document.querySelector(`.sl-stat-plus-btn[data-stat-btn="${statKey}"]`);
+    let btnRect = btnBefore ? btnBefore.getBoundingClientRect() : null;
+
     p.statPoints = Math.max(0, avail - 1);
     p.stats[statKey] = +((p.stats[statKey] || 1.0) + 0.10).toFixed(2);
 
@@ -888,8 +891,36 @@ window.allocateStatPoint = function(statKey) {
     if (typeof renderStatusRadarProfile === 'function') renderStatusRadarProfile();
 
     requestAnimationFrame(() => {
-        _restartClassAnim(document.getElementById('sl-stat-val-' + statKey), 'sl-stat-val-pulse', 380);
-        _restartClassAnim(document.querySelector(`.sl-stat-plus-btn[data-stat-btn="${statKey}"]`), 'sl-stat-btn-ripple', 360);
+        let valEl = document.getElementById('sl-stat-val-' + statKey);
+        let liveBtn = document.querySelector(`.sl-stat-plus-btn[data-stat-btn="${statKey}"]`);
+        _restartClassAnim(valEl, 'sl-stat-val-pulse', 380);
+        _restartClassAnim(liveBtn, 'sl-stat-btn-ripple', 360);
+
+        if (window.SLFX) {
+            let originAnchor = null;
+            let sourceTarget = liveBtn || null;
+            if (!sourceTarget && btnRect && (btnRect.width || btnRect.height) && document.body) {
+                originAnchor = document.createElement('div');
+                originAnchor.style.cssText = `position:fixed;left:${(btnRect.left + btnRect.width * 0.5).toFixed(1)}px;top:${(btnRect.top + btnRect.height * 0.5).toFixed(1)}px;width:2px;height:2px;pointer-events:none;opacity:0;z-index:-1;`;
+                document.body.appendChild(originAnchor);
+                sourceTarget = originAnchor;
+            }
+            if (sourceTarget && typeof window.SLFX.impactPulse === 'function') {
+                window.SLFX.impactPulse(sourceTarget, 'cyan');
+            }
+            let rankBox = document.querySelector('#sl-status-master-card .sl-status-rank-box');
+            if (sourceTarget && rankBox && typeof window.SLFX.spawnEnergyShards === 'function') {
+                window.SLFX.spawnEnergyShards(sourceTarget, rankBox, {
+                    count: 3,
+                    color: 'cyan',
+                    duration: 420,
+                    onArrive: () => window.SLFX.impactPulse(rankBox, 'white')
+                });
+            }
+            if (originAnchor && originAnchor.parentNode) {
+                originAnchor.parentNode.removeChild(originAnchor);
+            }
+        }
     });
 };
 
