@@ -844,6 +844,10 @@ function switchTab(tab, idx, force = false) {
         }
     }
 
+    if (typeof renderOnboardingGuideConsole === 'function' && p && p.onboardingGuide && p.onboardingGuide.active) {
+        renderOnboardingGuideConsole();
+    }
+
     if (_tabScrollRaf) cancelAnimationFrame(_tabScrollRaf);
     let savedScroll = _tabScrollMemory[tab] || 0;
     _tabScrollRaf = requestAnimationFrame(() => {
@@ -3235,6 +3239,11 @@ window.renderOnboardingGuideConsole = function() {
         return `<span class="sl-guide-pip ${cls}"></span>`;
     }).join('');
 
+    const isInTargetTab = (typeof _currentActiveTab !== 'undefined' && _currentActiveTab === nextStep.tab);
+    const navActionHtml = isInTargetTab
+        ? `<span class="sl-guide-here-tag">[ EN ESTA PESTAÑA ]</span>`
+        : `<button type="button" class="sl-guide-go-btn" onclick="goToOnboardingDirectiveTab('${nextStep.tab}', ${nextStep.tabIdx})">${nextStep.btnLabel}</button>`;
+
     host.classList.remove('guide-closing');
     host.classList.toggle('is-collapsed', !!guide.collapsed);
     host.style.display = 'block';
@@ -3255,7 +3264,7 @@ window.renderOnboardingGuideConsole = function() {
                 <div class="sl-guide-title">${nextStep.title}</div>
                 <div class="sl-guide-desc">${nextStep.desc}</div>
             </div>
-            <button type="button" class="sl-guide-go-btn" onclick="goToOnboardingDirectiveTab('${nextStep.tab}', ${nextStep.tabIdx})">${nextStep.btnLabel}</button>
+            ${navActionHtml}
         </div>
     `;
 };

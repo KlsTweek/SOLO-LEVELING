@@ -736,13 +736,17 @@ function renderRoutine() {
             </button>`;
         }
 
+        let curfewHintHtml = (!isSleeping && (curMinCtrls >= 1200 || curMinCtrls < 270))
+            ? `<div style="margin-bottom:6px; text-align:center; font-family:'Share Tech Mono', monospace; font-size:0.68em; color:#7dd3fc;">TOQUE DE QUEDA (10:00 PM): Activa Hibernación antes de dormir.</div>`
+            : '';
+
         let hibernateHtml = isSleeping
             ? `<div style="padding:10px; background:rgba(16, 185, 129, 0.12); border:1px solid #bae6fd; text-align:center;">
                 <div style="color:#bae6fd; font-weight:700; font-size:0.86em; margin-bottom:4px;">MODO HIBERNACIÓN ACTIVO</div>
                 <div style="color:#bae6fd; font-size:0.74em; margin-bottom:8px;">Desangrado nocturno congelado hasta las 4:30 AM (sin exigir misiones pendientes).</div>
                 <button class="btn btn-blue" style="padding:5px 10px !important; font-size:0.68em !important;" onclick="wakeUpFromSleepMode()">Desbloquear antes de las 4:30 AM</button>
                </div>`
-            : `<button class="btn btn-purple" style="width:100%; padding:11px !important; font-size:0.78em !important; border-color:#bae6fd !important;" onclick="activateNightSleepMode()">
+            : `${curfewHintHtml}<button class="btn btn-purple" style="width:100%; padding:11px !important; font-size:0.78em !important; border-color:#bae6fd !important;" onclick="activateNightSleepMode()">
                 TERMINAR DÍA (MODO HIBERNACIÓN)
                </button>`;
 
@@ -2983,14 +2987,17 @@ function syncDailyGoalFooterStatus() {
     let isBleedTriggered = (isNightWindow && continuousMins >= curfewMins && !isSleeping && !isVigil);
     let rewardPending = (allRankSCompleted && p.dailyClearRewardClaimedDay !== currentDayStr);
 
-    let warningTextHtml = '';
+    const warningTextHtml = `<span style="color:#ffffff; text-shadow:0 0 8px rgba(0,229,255,0.75);">ADVERTENCIA:</span> No completar<br>la misión diaria resultará en<br>una <span style="color:#ff2a55; text-shadow:0 0 8px rgba(255,42,85,0.85);">penalización</span> apropiada.`;
     let frameStateClass = '';
     let checkSvgHtml = '';
     let clickAttr = '';
-    let pulseStyle = '';
+    let boxExtraClass = '';
+    let rewardHintHtml = '';
 
     const checkSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #00e5ff);"><polyline points="20 6 9 17 4 12"/></svg>`;
     const crossSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ff2a55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px #ff2a55);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
+    const allCompleted = allProtectedForStreak;
 
     if (rewardPending) {
         if (window._daily100ChordPlayedDay !== currentDayStr) {
@@ -2998,34 +3005,21 @@ function syncDailyGoalFooterStatus() {
             if (typeof playSystemSound === 'function') playSystemSound('level_chord');
         }
         footerEl.classList.remove('bleed-active');
-        warningTextHtml = `[100% Rango S completado: Toca el sello inferior para reclamar tu cofre extra.]`;
         frameStateClass = 'all-done';
         checkSvgHtml = checkSvg;
         clickAttr = `onclick="openDailyQuestClearRewardModal()"`;
-        pulseStyle = `cursor:pointer; box-shadow:0 0 14px #00e5ff !important;`;
-    } else if (isSleeping) {
-        footerEl.classList.remove('bleed-active');
-        warningTextHtml = `[Modo Hibernación activo: Desangrado nocturno congelado hasta las 4:30 AM.]`;
-        frameStateClass = allProtectedForStreak ? 'all-done' : '';
-        checkSvgHtml = allProtectedForStreak ? checkSvg : '';
+        boxExtraClass = 'sl-goal-seal-pulse';
+        rewardHintHtml = `<div class="sl-goal-reward-hint" onclick="openDailyQuestClearRewardModal()">[ TOCA EL SELLO PARA RECLAMAR RECOMPENSA ]</div>`;
     } else if (isBleedTriggered) {
         footerEl.classList.add('bleed-active');
-        warningTextHtml = `Toque de queda superado: <b>Desangrado nocturno por desvelo activo.</b> Presiona TERMINAR DÍA.`;
         frameStateClass = 'bleed-red';
         checkSvgHtml = crossSvg;
-    } else if (allRankSCompleted) {
+    } else if (allCompleted) {
         footerEl.classList.remove('bleed-active');
-        warningTextHtml = `[Misión diaria: Todos los objetivos completados hoy en Rango S.]`;
-        frameStateClass = 'all-done';
-        checkSvgHtml = checkSvg;
-    } else if (allProtectedForStreak) {
-        footerEl.classList.remove('bleed-active');
-        warningTextHtml = `[Racha Perfecta protegida hoy • El cofre extra requiere 100% Rango S.]`;
         frameStateClass = 'all-done';
         checkSvgHtml = checkSvg;
     } else {
         footerEl.classList.remove('bleed-active');
-        warningTextHtml = `TOQUE DE QUEDA (10:00 PM): Presiona <span style="color:#7dd3fc;">TERMINAR DÍA</span> antes de dormir<br>para evitar el <span style="color:#ff2a55; text-shadow:0 0 8px rgba(255,42,85,0.85);">desangrado por desvelo</span>.`;
         frameStateClass = '';
         checkSvgHtml = '';
     }
@@ -3034,12 +3028,13 @@ function syncDailyGoalFooterStatus() {
         <div>${warningTextHtml}</div>
         <div class="sl-goal-footer-box-center">
             <div class="sl-anime-outer-check-frame ${frameStateClass}" ${clickAttr}>
-                <div class="sl-goal-check-box" style="${pulseStyle}">${checkSvgHtml}</div>
+                <div class="sl-goal-check-box ${boxExtraClass}">${checkSvgHtml}</div>
             </div>
         </div>
+        ${rewardHintHtml}
     `;
 
-    const syncKey = `${allRankSCompleted}_${allProtectedForStreak}_${isSleeping}_${isBleedTriggered}_${rewardPending}`;
+    const syncKey = `${allRankSCompleted}_${allCompleted}_${isSleeping}_${isBleedTriggered}_${rewardPending}`;
     if (footerEl.getAttribute('data-sync-state') !== syncKey) {
         footerEl.setAttribute('data-sync-state', syncKey);
         footerEl.innerHTML = nextHTML;
