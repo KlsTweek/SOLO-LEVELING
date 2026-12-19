@@ -124,7 +124,7 @@ function acceptFissure() {
         timerMet: true
     };
     activeFissure = null;
-    closeModal('fissure-modal');
+    closeModal('fissure-modal', true, true);
     if (typeof openSealModal === "function") {
         openSealModal(reward);
     }

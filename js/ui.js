@@ -528,7 +528,12 @@ const HOLO_ANIMATED_MODAL_IDS = new Set([
     'schedule-modal',
     'boss-modal',
     'study-modal',
-    'hunter-skills-modal'
+    'hunter-skills-modal',
+    'architect-console-modal',
+    'fissure-modal',
+    'honor-log-modal',
+    'arc-protocols-modal',
+    'notif-history-modal'
 ]);
 
 function _restartClassAnim(el, cls, clearMs = 0) {
@@ -730,13 +735,28 @@ window.openScheduleFieldPicker = function(field) {
     });
 };
 
-function openModal(id, silent = false) { 
-    let m = document.getElementById(id); 
+function _isModalReducedMotion() {
+    if (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function') {
+        return window.SLFX.prefersReducedMotion();
+    }
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function openModal(id, silent = false) {
+    let m = document.getElementById(id);
     if (!m) return;
+    if (m._slCloseTimer) {
+        clearTimeout(m._slCloseTimer);
+        m._slCloseTimer = null;
+    }
+    m.classList.remove('sl-holo-modal-exit');
     m.style.display = 'flex';
-    if (HOLO_ANIMATED_MODAL_IDS.has(id)) {
-        let content = m.querySelector('.modal-content');
-        _restartClassAnim(content, 'sl-holo-modal-enter', 260);
+    let content = m.querySelector('.modal-content');
+    if (content) {
+        content.classList.remove('sl-holo-modal-exit-content');
+        if (HOLO_ANIMATED_MODAL_IDS.has(id) || m.classList.contains('modal')) {
+            _restartClassAnim(content, 'sl-holo-modal-enter', 210);
+        }
     }
     if (!silent && typeof playSystemSound === 'function') {
         playSystemSound('window_open');
@@ -749,17 +769,39 @@ function openModal(id, silent = false) {
     }
 }
 
-function closeModal(id, silent = false) { 
-    let m = document.getElementById(id); 
+function closeModal(id, silent = false, instant = false) {
+    let m = document.getElementById(id);
     if (!m) return;
+    if (m._slCloseTimer) {
+        clearTimeout(m._slCloseTimer);
+        m._slCloseTimer = null;
+    }
     if (id === 'confirm-modal' && typeof window.stopKandiaruEye === 'function') {
         window.stopKandiaruEye();
     }
     let wasOpen = m.style.display === 'flex' || m.style.display === 'block';
-    m.style.display = 'none';
     if (wasOpen && !silent && typeof playSystemSound === 'function') {
         playSystemSound('window_close');
     }
+    if (!wasOpen || instant || _isModalReducedMotion()) {
+        m.classList.remove('sl-holo-modal-exit');
+        let c0 = m.querySelector('.modal-content');
+        if (c0) c0.classList.remove('sl-holo-modal-enter', 'sl-holo-modal-exit-content');
+        m.style.display = 'none';
+        return;
+    }
+    let content = m.querySelector('.modal-content');
+    m.classList.add('sl-holo-modal-exit');
+    if (content) {
+        content.classList.remove('sl-holo-modal-enter');
+        content.classList.add('sl-holo-modal-exit-content');
+    }
+    m._slCloseTimer = setTimeout(() => {
+        m._slCloseTimer = null;
+        m.style.display = 'none';
+        m.classList.remove('sl-holo-modal-exit');
+        if (content) content.classList.remove('sl-holo-modal-exit-content');
+    }, 140);
 }
 
 let _currentActiveTab = 'routine';
@@ -2020,7 +2062,7 @@ function openArchitectConsoleModal() {
         </div>
     `;
 
-    modal.style.display = 'flex';
+    openModal('architect-console-modal', true);
     _renderConsoleScreen(_lastArcTransmissionTag, _lastArcTransmissionText, _lastArcTransmissionTone, true);
 }
 window.openArchitectConsoleModal = openArchitectConsoleModal;

@@ -1312,6 +1312,10 @@ window.rollKandiaru3DDice = function(idx) {
 
     let step = 0;
     let rollTimer = setInterval(() => {
+        if (!cube || !cube.isConnected || !numEl.isConnected) {
+            clearInterval(rollTimer);
+            return;
+        }
         step++;
         numEl.innerText = Math.floor(Math.random() * 6) + 1;
         if (step >= 16) {
@@ -1328,6 +1332,14 @@ window.rollKandiaru3DDice = function(idx) {
                 faceEl.classList.remove('sl-dice-flash-red', 'sl-dice-flash-cyan');
                 void faceEl.offsetWidth;
                 faceEl.classList.add(finalFace === 1 ? 'sl-dice-flash-red' : 'sl-dice-flash-cyan');
+            }
+            if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+                window.SLFX.impactPulse(cube, finalFace === 1 ? 'danger' : 'cyan');
+                if (finalFace !== 1) {
+                    setTimeout(() => {
+                        if (window.SLFX && cube.isConnected) window.SLFX.impactPulse(cube, 'white');
+                    }, 90);
+                }
             }
             if (typeof triggerSealBreakFlash === "function") {
                 triggerSealBreakFlash(document.querySelector('#sl-artifact-ritual-overlay .sl-holo-inner-box'));

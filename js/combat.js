@@ -696,6 +696,10 @@ function _scheduleKandiaruBlink() {
     const delay = 2600 + Math.floor(Math.random() * 3200);
     _kandiaruEye.blinkTimer = setTimeout(() => {
         if (!_kandiaruEye.active) return;
+        if (document.hidden) {
+            _scheduleKandiaruBlink();
+            return;
+        }
         const blinkEl = document.getElementById('sl-eye-blink');
         if (blinkEl && typeof blinkEl.animate === 'function') {
             const doDouble = Math.random() < 0.18;
@@ -1076,7 +1080,7 @@ function isPastNightSealCurfew(nowDate, currentDayStr) {
 }
 
 function executeSealRankC() {
-    closeModal('confirm-modal');
+    closeModal('confirm-modal', false, true);
     ensureShadowStructure();
     if (!pendingReward || !p) return;
 
@@ -1162,7 +1166,7 @@ function executeSealRankC() {
 }
 
 function executeSealFailToday() {
-    closeModal('confirm-modal');
+    closeModal('confirm-modal', false, true);
     ensureShadowStructure();
     if (!pendingReward || !p) return;
 
@@ -1238,7 +1242,7 @@ function executeSealFailToday() {
 }
 
 function executeSealSuccess(forcedCrit = false) {
-    closeModal('confirm-modal');
+    closeModal('confirm-modal', false, true);
     ensureShadowStructure();
 
     let now = Date.now();

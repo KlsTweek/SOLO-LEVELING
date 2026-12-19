@@ -3280,7 +3280,9 @@ window.addEventListener('load', () => {
 // Ejecutar al cargar, al actualizar misiones y vigilar el reloj cada 5 segundos
 document.addEventListener('DOMContentLoaded', () => {
     setTimeout(syncDailyGoalFooterStatus, 20);
-    setInterval(syncDailyGoalFooterStatus, 5000);
+    setInterval(() => {
+        if (!document.hidden) syncDailyGoalFooterStatus();
+    }, 5000);
 });
 
 // Enlazar automáticamente con renderRoutine si existe en app.js

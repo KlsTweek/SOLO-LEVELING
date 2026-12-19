@@ -2726,8 +2726,15 @@ function applyAlliedStrikeToMiniEnemies(isComboSubHit = false) {
         arenaWaveState.vanHP = Math.max(0, arenaWaveState.vanHP - baseHit);
         let splash = Math.max(3, Math.floor(baseHit * 0.25));
         arenaWaveState.supHP = Math.max(1, arenaWaveState.supHP - splash);
+        if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function') {
+            window.SLFX.spawnFloatingText('#arena-enemy-1', `-${baseHit}`, isComboSubHit ? 'crit' : 'normal');
+        }
     } else if (arenaWaveState.supHP > 0) {
-        arenaWaveState.supHP = Math.max(0, arenaWaveState.supHP - Math.floor(baseHit * 1.15));
+        let supHit = Math.floor(baseHit * 1.15);
+        arenaWaveState.supHP = Math.max(0, arenaWaveState.supHP - supHit);
+        if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function') {
+            window.SLFX.spawnFloatingText('#arena-enemy-2', `-${supHit}`, isComboSubHit ? 'crit' : 'normal');
+        }
     }
 
     updateArenaEnemiesHUD();
@@ -2777,6 +2784,9 @@ function triggerMiniEnemyCounterPlay() {
             let healAmt = Math.max(12, Math.floor(arenaWaveState.vanMaxHP * 0.22));
             arenaWaveState.vanHP = Math.min(arenaWaveState.vanMaxHP, arenaWaveState.vanHP + healAmt);
             updateArenaEnemiesHUD();
+            if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function') {
+                window.SLFX.spawnFloatingText('#arena-enemy-1', `+${healAmt} HP`, 'heal');
+            }
             if (tagEl) tagEl.innerText = `SOPORTE ENEMIGO // CURACIÓN A VANGUARDIA (+${healAmt} HP)`;
         } else {
             if (tagEl) tagEl.innerText = `SOPORTE ENEMIGO // DISPARO ARCANO (-${sc.atkDmg} HP)`;
@@ -3638,6 +3648,9 @@ function dealRaidDamage(dmg, deathMsg, isBossAttack = false) {
 
     let dodgePct = getHunterDodgeChance(); if (!isBossAttack && Math.random() * 100 < dodgePct) {
         pushRaidLog(`¡ESQUIVA POR AGILIDAD (${dodgePct}%)! Evitaste el ataque sin recibir daño.`, "#00ffcc");
+        if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function') {
+            window.SLFX.spawnFloatingText(document.getElementById('raid-mini-arena') || '#raid-hp-bar', 'ESQUIVA', 'block');
+        }
         return;
     }
 
@@ -3666,6 +3679,20 @@ function dealRaidDamage(dmg, deathMsg, isBossAttack = false) {
 
     if (dmg > 0) {
         p.hp = Math.max(0, +(p.hp - dmg).toFixed(1));
+        if (window.SLFX) {
+            let dmgAnchor = isBossAttack
+                ? (document.getElementById('raid-hp-bar') || document.getElementById('raid-boss-clash'))
+                : (document.getElementById('raid-mini-arena') || document.getElementById('raid-hp-bar'));
+            if (typeof window.SLFX.spawnFloatingText === 'function' && dmgAnchor) {
+                window.SLFX.spawnFloatingText(dmgAnchor, `-${+(dmg.toFixed(1))}`, 'danger');
+            }
+            if (typeof window.SLFX.screenMicroShake === 'function') {
+                window.SLFX.screenMicroShake(isBossAttack ? 'heavy' : 'light');
+            }
+            if (typeof window.SLFX.impactPulse === 'function') {
+                window.SLFX.impactPulse('#raid-hp-bar', 'danger');
+            }
+        }
         if (typeof updateHUD === "function") updateHUD();
         syncRaidVitalsUI();
         if (p.hp <= 0) {
@@ -3882,6 +3909,9 @@ function triggerPhaseValidation() {
                 let ironGold = 15;
                 p.gold += ironGold;
                 pushRaidLog(`¡BASTIÓN DE IRON! Absorbió el 80% del impacto y soltó chispas de maná (+${ironGold} G).`, "#38bdf8");
+                if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function') {
+                    window.SLFX.spawnFloatingText('#raid-boss-clash', `+${ironGold} G`, 'gold');
+                }
             }
 
             dealRaidDamage(finalAtk, `El Jefe de [${activeDungeon.title}] destrozó tus defensas en el choque final.`, true);
@@ -3892,18 +3922,83 @@ function triggerPhaseValidation() {
     }, bossTickMs);
 }
 
+function _triggerClashHitStop(targetEl, isHeavy, onRelease) {
+    let reduced = (window.SLFX && typeof window.SLFX.prefersReducedMotion === 'function')
+        ? window.SLFX.prefersReducedMotion()
+        : Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!isHeavy || reduced || document.hidden) {
+        if (typeof onRelease === 'function') onRelease();
+        return;
+    }
+    if (targetEl) targetEl.classList.add('sl-clash-hit-stop');
+    setTimeout(() => {
+        if (targetEl) targetEl.classList.remove('sl-clash-hit-stop');
+        if (typeof onRelease === 'function') onRelease();
+    }, 45);
+}
+
+function _spawnVictoryShardsFromArena(includeHudTargets = false) {
+    if (!window.SLFX || typeof window.SLFX.spawnEnergyShards !== 'function') return;
+    let originEl = document.getElementById('raid-mini-arena') || document.getElementById('raid-boss-clash');
+    if (!originEl) return;
+    let r = originEl.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    let anchor = document.createElement('div');
+    anchor.style.cssText = `position:fixed;left:${(r.left + r.width * 0.5).toFixed(1)}px;top:${(r.top + r.height * 0.5).toFixed(1)}px;width:2px;height:2px;pointer-events:none;opacity:0;z-index:-1;`;
+    document.body.appendChild(anchor);
+    const hpTarget = includeHudTargets ? '#hp-bar' : '#raid-hp-bar';
+    const mpTarget = includeHudTargets ? '#mp-bar' : '#raid-mp-bar';
+    window.SLFX.spawnEnergyShards(anchor, hpTarget, {
+        count: 6, color: 'cyan', duration: 480,
+        onArrive: () => window.SLFX.impactPulse(hpTarget, 'white')
+    });
+    window.SLFX.spawnEnergyShards(anchor, mpTarget, {
+        count: 6, color: 'ice', duration: 540,
+        onArrive: () => window.SLFX.impactPulse(mpTarget, 'cyan')
+    });
+    if (includeHudTargets) {
+        window.SLFX.spawnEnergyShards(anchor, '#xp-bar', {
+            count: 7, color: 'white', duration: 520,
+            onArrive: () => window.SLFX.impactPulse('#xp-bar', 'white')
+        });
+    }
+    if (anchor.parentNode) anchor.parentNode.removeChild(anchor);
+}
+
 window.attemptClashParry = function() {
     if (Date.now() <= bossParryWindowUntil) {
         bossParryWindowUntil = 0;
         let parryBtn = document.getElementById('btn-clash-parry');
-        if (parryBtn) parryBtn.style.display = 'none';
-        playerStrikeCooldownUntil = 0;
+        let bossBar = document.getElementById('clash-boss-bar');
         let strikeBtn = document.querySelector('.clash-skills-grid .btn-main');
-        if (strikeBtn) {
-            strikeBtn.disabled = false;
-            strikeBtn.style.opacity = '1';
-            strikeBtn.innerText = 'CONTRAATAQUE LISTO (0s)';
+        if (parryBtn) {
+            if (window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+                window.SLFX.impactPulse(parryBtn, 'white');
+            }
+            parryBtn.style.display = 'none';
         }
+        if (bossBar) {
+            bossBar.classList.remove('sl-boss-parry-flash');
+            void bossBar.offsetWidth;
+            bossBar.classList.add('sl-boss-parry-flash');
+            setTimeout(() => bossBar.classList.remove('sl-boss-parry-flash'), 340);
+            if (window.SLFX) {
+                if (typeof window.SLFX.impactPulse === 'function') {
+                    window.SLFX.impactPulse(bossBar, 'cyan');
+                }
+                if (typeof window.SLFX.spawnFloatingText === 'function') {
+                    window.SLFX.spawnFloatingText(bossBar, 'DESVÍO!', 'parry');
+                }
+            }
+        }
+        playerStrikeCooldownUntil = 0;
+        setTimeout(() => {
+            if (strikeBtn && waitingForValidation) {
+                strikeBtn.disabled = false;
+                strikeBtn.style.opacity = '1';
+                strikeBtn.innerText = 'CONTRAATAQUE LISTO (0s)';
+            }
+        }, 120);
         pushRaidLog("¡DESVÍO PERFECTO! Bloqueaste la embestida del Jefe sin recibir daño y recargaste tu arma.", "#00ffcc");
         if (typeof playSystemSound === "function") playSystemSound('parry');
     }
@@ -4012,12 +4107,16 @@ function executePlayerClashStrike() {
     }
     if (_hasEq("eq_a_high_orc")) strDmg = Math.floor(strDmg * 1.30);
     if (_hasEq("eq_acc_cerberus") && p.hp < (maxH * 0.50)) strDmg = Math.floor(strDmg * 1.50);
+    let drainedHp = false;
     if (_hasEq("eq_g_monarch")) {
+        drainedHp = true;
         p.hp = Math.min(maxH, +(p.hp + 35).toFixed(1));
         pushRaidLog("Garras del Rey Hormiga: Drenaste +35 HP del Jefe.", "#00ffcc");
     }
 
+    let isCritStrike = false;
     if (p.nextBossCrit) {
+        isCritStrike = true;
         let isStealthAmbush = !!(p.stealthModeUntil && Date.now() < p.stealthModeUntil);
         strDmg = Math.floor(strDmg * (isStealthAmbush ? 3.0 : 2.5));
         p.nextBossCrit = false;
@@ -4025,6 +4124,26 @@ function executePlayerClashStrike() {
     }
 
     clashBossHP = Math.max(0, clashBossHP - strDmg);
+    let clashBox = document.getElementById('raid-boss-clash');
+    let bossBar = document.getElementById('clash-boss-bar');
+    let isHeavyHit = isCritStrike || strDmg >= 90;
+
+    if (window.SLFX && typeof window.SLFX.spawnFloatingText === 'function' && bossBar) {
+        window.SLFX.spawnFloatingText(bossBar, isCritStrike ? `CRÍT! -${strDmg}` : `-${strDmg}`, isCritStrike ? 'crit' : 'normal');
+        if (drainedHp) {
+            window.SLFX.spawnFloatingText('#raid-hp-bar', '+35 HP', 'heal');
+        }
+    }
+
+    _triggerClashHitStop(clashBox, isHeavyHit, () => {
+        if (isHeavyHit && window.SLFX && typeof window.SLFX.screenMicroShake === 'function') {
+            window.SLFX.screenMicroShake('crit');
+        }
+        if (bossBar && window.SLFX && typeof window.SLFX.impactPulse === 'function') {
+            window.SLFX.impactPulse(bossBar, isCritStrike ? 'white' : 'cyan');
+        }
+    });
+
     triggerArenaChoreography('hunter');
     if (typeof playSystemSound === "function") playSystemSound('info');
     updateClashUI();
@@ -4047,31 +4166,55 @@ function executeShadowClashSkill(cmdId, mpCost) {
         playCommanderUltCinematic(cmdId, () => {
             _clashFinishingLock = false;
             if (!waitingForValidation || !activeDungeon) return;
+            let dealtDmg = 0;
+            let healedHp = 0;
             if (cmdId === 'igris') {
                 let d = Math.floor(110 * shadowMult);
+                dealtDmg = d;
                 clashBossHP = Math.max(0, clashBossHP - d);
                 systemNotify(`¡${COMMANDERS_META.igris.name} ejecutó un Tajo Relámpago (-${d} HP al Jefe)!`, "purple");
-                       } else if (cmdId === 'tank') {
+            } else if (cmdId === 'tank') {
                 let d = Math.floor(50 * shadowMult);
+                dealtDmg = d;
                 let shRes = grantHunterShield(45);
                 clashBossHP = Math.max(0, clashBossHP - d);
                 systemNotify(`¡${COMMANDERS_META.tank.name} embistió al Jefe (-${d} HP)! ${shRes.overflow > 0 ? shRes.msg : '+45 Escudo Ártico.'}`, "info");
             } else if (cmdId === 'iron') {
                 let d = Math.floor(70 * shadowMult);
+                dealtDmg = d;
                 let shRes = grantHunterShield(30);
                 clashBossHP = Math.max(0, clashBossHP - d);
                 systemNotify(`¡${COMMANDERS_META.iron.name} aturdió al Jefe (-${d} HP)! ${shRes.overflow > 0 ? shRes.msg : '+30 Guardia.'}`, "gold");
-
-
             } else if (cmdId === 'tusk') {
+                dealtDmg = Math.max(1, Math.floor(clashBossHP));
                 clashBossHP = 0;
                 systemNotify(`¡${COMMANDERS_META.tusk.name.toUpperCase()} DESATÓ EL HIMNO DEL DRAGÓN DE FUEGO! Jefe incinerado al instante.`, "gold");
             } else if (cmdId === 'beru') {
                 let d = Math.floor(160 * shadowMult);
+                dealtDmg = d;
+                healedHp = 25;
                 clashBossHP = Math.max(0, clashBossHP - d);
                 p.hp += 25;
                 systemNotify(`¡${COMMANDERS_META.beru.name} desgarró al Jefe (-${d} HP) y te regeneró +25 HP!`, "purple");
             }
+
+            let bossBar = document.getElementById('clash-boss-bar');
+            let clashBox = document.getElementById('raid-boss-clash');
+            if (window.SLFX && bossBar) {
+                if (dealtDmg > 0 && typeof window.SLFX.spawnFloatingText === 'function') {
+                    window.SLFX.spawnFloatingText(bossBar, `CRÍT! -${dealtDmg}`, 'crit');
+                }
+                if (healedHp > 0 && typeof window.SLFX.spawnFloatingText === 'function') {
+                    window.SLFX.spawnFloatingText('#raid-hp-bar', `+${healedHp} HP`, 'heal');
+                }
+            }
+            _triggerClashHitStop(clashBox, true, () => {
+                if (window.SLFX) {
+                    if (typeof window.SLFX.screenMicroShake === 'function') window.SLFX.screenMicroShake('crit');
+                    if (bossBar && typeof window.SLFX.impactPulse === 'function') window.SLFX.impactPulse(bossBar, 'purple');
+                }
+            });
+
             syncRaidVitalsUI();
             updateClashUI();
             if (clashBossHP <= 0) finishBossClash();
@@ -4084,6 +4227,8 @@ function finishBossClash() {
     waitingForValidation = false;
     _clashFinishingLock = false;
     clearInterval(clashInterval);
+    let isFinalPhase = Boolean(activeDungeon && (currentPhase + 1) >= activeDungeon.phases.length);
+    _spawnVictoryShardsFromArena(isFinalPhase);
     let timerBox = document.getElementById('raid-timer-box');
     if (timerBox) timerBox.style.display = 'block';
     let clashBox = document.getElementById('raid-boss-clash');

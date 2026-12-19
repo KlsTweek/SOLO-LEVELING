@@ -1100,6 +1100,92 @@
         }
     }
 
+    /* ------------------------------------------------------------------
+       7. SLFX.spawnFloatingText(containerEl, text, variant)
+       Números flotantes limpios con arco de gravedad (WAAPI GPU)
+       Variantes: normal (blanco), crit/block/parry/cyan, danger, gold/heal
+       ------------------------------------------------------------------ */
+    const MAX_ACTIVE_FLOAT_TEXTS = 18;
+    let _activeFloatTexts = 0;
+
+    function spawnFloatingText(containerEl, text, variant) {
+        if (_prefersReducedMotion() || document.hidden) return false;
+        const host = _resolveEl(containerEl);
+        if (!host || !text) return false;
+        if (_activeFloatTexts >= MAX_ACTIVE_FLOAT_TEXTS) return false;
+        if (typeof document.documentElement.animate !== 'function') return false;
+
+        const rect = host.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return false;
+
+        const layer = _ensureFxLayer();
+        if (!layer) return false;
+
+        const v = String(variant || 'normal').toLowerCase();
+        const isCritLike = (v === 'crit' || v === 'block' || v === 'parry' || v === 'cyan');
+        const isDanger = (v === 'danger' || v === 'dmg' || v === 'red');
+        const isHeal = (v === 'heal' || v === 'gold' || v === 'mp');
+
+        const el = document.createElement('div');
+        el.className = 'sl-fx-float-txt ' + (
+            isCritLike ? 'is-crit' : (isDanger ? 'is-danger' : (isHeal ? 'is-heal' : 'is-normal'))
+        );
+        el.textContent = String(text);
+
+        const jitterX = (Math.random() - 0.5) * Math.min(44, Math.max(12, rect.width * 0.28));
+        const startX = rect.left + rect.width * 0.5 + jitterX;
+        const startY = rect.top + Math.min(rect.height * 0.42, 28);
+        const driftX = (Math.random() - 0.5) * 34;
+        const peakY = isCritLike ? -34 : -26;
+        const dropY = isCritLike ? -14 : -4;
+        const dur = isCritLike ? 820 : 680;
+
+        el.style.left = `${startX.toFixed(1)}px`;
+        el.style.top = `${startY.toFixed(1)}px`;
+
+        layer.appendChild(el);
+        _activeFloatTexts++;
+
+        const anim = el.animate([
+            {
+                transform: `translate3d(-50%, -50%, 0) scale(${isCritLike ? 0.65 : 0.78})`,
+                opacity: 0
+            },
+            {
+                transform: `translate3d(calc(-50% + ${(driftX * 0.35).toFixed(1)}px), calc(-50% + ${peakY}px), 0) scale(${isCritLike ? 1.18 : 1.05})`,
+                opacity: 1,
+                offset: 0.28
+            },
+            {
+                transform: `translate3d(calc(-50% + ${(driftX * 0.72).toFixed(1)}px), calc(-50% + ${(peakY * 0.78).toFixed(1)}px), 0) scale(1)`,
+                opacity: 0.96,
+                offset: 0.62
+            },
+            {
+                transform: `translate3d(calc(-50% + ${driftX.toFixed(1)}px), calc(-50% + ${dropY}px), 0) scale(0.92)`,
+                opacity: 0
+            }
+        ], {
+            duration: dur,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+        });
+
+        const cleanup = (timer) => {
+            if (el._slFxDone) return;
+            el._slFxDone = true;
+            if (timer) clearTimeout(timer);
+            if (el.parentNode) el.parentNode.removeChild(el);
+            _activeFloatTexts = Math.max(0, _activeFloatTexts - 1);
+        };
+
+        const fallbackTimer = setTimeout(() => cleanup(null), dur + 160);
+        anim.onfinish = () => cleanup(fallbackTimer);
+        anim.oncancel = () => cleanup(fallbackTimer);
+
+        return true;
+    }
+
     global.SLFX = {
         PALETTE,
         spawnEnergyShards,
@@ -1107,6 +1193,7 @@
         screenMicroShake,
         smoothToggleDrawer,
         bindGhostBar,
+        spawnFloatingText,
         syncAmbientState,
         prefersReducedMotion: _prefersReducedMotion
     };

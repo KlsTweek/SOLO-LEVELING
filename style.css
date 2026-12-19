@@ -5935,7 +5935,7 @@ body.ult-cinematic-playing .sonar-sweep-beam {
 
 .modal-content.sl-holo-modal-enter {
     position: relative;
-    animation: slHoloWindowEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+    animation: slHoloWindowEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1) both !important;
     will-change: clip-path, transform, opacity;
 }
 
@@ -5955,7 +5955,34 @@ body.ult-cinematic-playing .sonar-sweep-beam {
         transparent 53%,
         transparent 100%
     );
-    animation: slHoloScanSweep 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slHoloScanSweep 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes slHoloBackdropExit {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+@keyframes slHoloWindowExit {
+    from {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0) scale(0.97);
+    }
+}
+
+.modal.sl-holo-modal-exit {
+    animation: slHoloBackdropExit 0.14s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+    pointer-events: none !important;
+    will-change: opacity;
+}
+
+.modal-content.sl-holo-modal-exit-content {
+    animation: slHoloWindowExit 0.14s cubic-bezier(0.4, 0, 1, 1) forwards !important;
     will-change: transform, opacity;
 }
 
@@ -6289,7 +6316,7 @@ body.ult-cinematic-playing .sonar-sweep-beam {
 }
 
 .sl-dice-cube.sl-dice-land-bounce {
-    animation: slDiceLandBounce 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: slDiceLandBounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     will-change: transform;
 }
 
@@ -7208,7 +7235,7 @@ body.penalty-active #receptacle-guide-console {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 14800;
+    z-index: 14900;
     overflow: hidden;
     contain: layout style size;
 }
@@ -7674,6 +7701,75 @@ body.penalty-active #receptacle-guide-console {
 .sl-daily-seal-burst {
     animation: slDailySealBurst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
     will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   KINESTESIA DE COMBATE Y NÚMEROS FLOTANTES (SLFX)
+   ========================================================================== */
+.sl-fx-float-txt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 14910;
+    font-family: 'Exo 2', 'Share Tech Mono', sans-serif;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+    text-shadow: 0 2px 6px rgba(2, 6, 17, 0.95);
+    will-change: transform, opacity;
+}
+
+.sl-fx-float-txt.is-normal {
+    font-size: 0.95em;
+    color: #ffffff;
+}
+
+.sl-fx-float-txt.is-crit {
+    font-size: 1.24em;
+    color: #00e5ff;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.85), 0 0 16px rgba(255, 255, 255, 0.55);
+}
+
+.sl-fx-float-txt.is-danger {
+    font-size: 1.05em;
+    color: #ff2a55;
+    text-shadow: 0 0 10px rgba(255, 42, 85, 0.8), 0 2px 6px rgba(2, 6, 17, 0.95);
+}
+
+.sl-fx-float-txt.is-heal {
+    font-size: 0.96em;
+    color: #7dd3fc;
+    text-shadow: 0 0 8px rgba(125, 211, 252, 0.75);
+}
+
+.sl-clash-hit-stop,
+.sl-clash-hit-stop * {
+    animation-play-state: paused !important;
+}
+
+@keyframes slBossParryFlash {
+    0%   { filter: brightness(1); opacity: 1; }
+    30%  { filter: brightness(2.4); opacity: 1; }
+    100% { filter: brightness(1); opacity: 1; }
+}
+
+.sl-boss-parry-flash {
+    animation: slBossParryFlash 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    will-change: filter, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal.sl-holo-modal-exit,
+    .modal-content.sl-holo-modal-exit-content,
+    .sl-fx-float-txt,
+    .sl-boss-parry-flash {
+        animation: none !important;
+        transition: none !important;
+    }
+    .sl-fx-float-txt {
+        display: none !important;
+    }
 }
 
 
